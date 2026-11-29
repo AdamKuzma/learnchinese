@@ -12,15 +12,15 @@ struct FlashcardDetailsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @Bindable var card: Flashcard
-    @Query private var allCards: [Flashcard]
 
-    @State private var isGeneratingLexicon = false
+    @State private var isLoadingBreakdown = false
     @State private var isGeneratingSentences = false
     @State private var errorMessage: String?
     @State private var savedVocabularyHanzi: Set<String> = []
+    @State private var vocabularyHanzi: Set<String> = []
     @State private var showEdit = false
 
-    private let service = OpenAIFlashcardDetailsService.shared
+    private let prefetcher = FlashcardDetailsPrefetcher.shared
 
     var body: some View {
         NavigationStack {
@@ -73,8 +73,19 @@ struct FlashcardDetailsSheet: View {
                     .accessibilityLabel("Done")
                 }
             }
+            .onAppear {
+                prefetcher.setBackgroundUpdatesPaused(true)
+            }
+            .onDisappear {
+                prefetcher.setBackgroundUpdatesPaused(false)
+            }
             .task {
-                await generateMissingDetails()
+                if vocabularyHanzi.isEmpty {
+                    vocabularyHanzi = savedHanzi(in: context)
+                }
+                async let breakdown: Void = loadBreakdownIfNeeded()
+                async let sentences: Void = loadSentencesIfNeeded()
+                _ = await (breakdown, sentences)
             }
             .sheet(isPresented: $showEdit) {
                 NavigationStack {
@@ -88,11 +99,12 @@ struct FlashcardDetailsSheet: View {
     private var wordCard: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(card.hanzi)
-                    .font(.largeTitle.weight(.semibold))
-                    .foregroundStyle(Color.appForeground)
-                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .contextMenu {
+                HStack(alignment: .center, spacing: 4) {
+                    Text(card.hanzi)
+                        .font(.largeTitle.weight(.semibold))
+                        .foregroundStyle(Color.appForeground)
+                        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contextMenu {
                         Button {
                             UIPasteboard.general.string = card.hanzi
                         } label: {
@@ -123,6 +135,8 @@ struct FlashcardDetailsSheet: View {
                             )
                     }
                     .tint(Color.appForeground)
+                    ChineseSpeakButton(text: card.hanzi)
+                }
                 if !card.pinyin.isEmpty {
                     Text(card.pinyin)
                         .foregroundStyle(.secondary)
@@ -131,10 +145,7 @@ struct FlashcardDetailsSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if isGeneratingLexicon && card.partsOfSpeech.isEmpty {
-                ProgressView()
-                    .controlSize(.small)
-            } else if !card.partsOfSpeech.isEmpty {
+            if !card.partsOfSpeech.isEmpty {
                 VStack(alignment: .trailing, spacing: 6) {
                     ForEach(Array(card.partsOfSpeech.enumerated()), id: \.offset) { _, part in
                         Text(PartOfSpeechLabel.displayName(for: part))
@@ -153,13 +164,13 @@ struct FlashcardDetailsSheet: View {
 
     @ViewBuilder
     private var characterBreakdownCard: some View {
-        if isGeneratingLexicon && card.characterBreakdown.isEmpty {
+        if !card.characterBreakdown.isEmpty {
+            characterBreakdownRow(card.characterBreakdown)
+        } else if isLoadingBreakdown {
             centeredSpinner
-        } else if card.characterBreakdown.isEmpty {
+        } else {
             Text("No character breakdown yet.")
                 .foregroundStyle(.secondary)
-        } else {
-            characterBreakdownRow(card.characterBreakdown)
         }
     }
 
@@ -168,8 +179,10 @@ struct FlashcardDetailsSheet: View {
         if isGeneratingSentences && card.exampleSentences.isEmpty {
             centeredSpinner
         } else if card.exampleSentences.isEmpty {
-            Text("No example sentences yet.")
-                .foregroundStyle(.secondary)
+            if !prefetcher.isPreparing(.exampleSentences, for: card) {
+                Text("No example sentences yet.")
+                    .foregroundStyle(.secondary)
+            }
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array(card.exampleSentences.enumerated()), id: \.offset) { index, sentence in
@@ -272,67 +285,39 @@ struct FlashcardDetailsSheet: View {
     }
 
     @MainActor
-    private func generateMissingDetails() async {
-        errorMessage = nil
-        async let syntax: Void = refreshSyntaxIfNeeded()
-        async let sentences: Void = refreshSentencesIfNeeded()
-        _ = await (syntax, sentences)
-    }
-
-    @MainActor
-    private func refreshSyntaxIfNeeded() async {
-        guard !card.hasGeneratedWordSyntax else { return }
-        await refreshSyntax()
-    }
-
-    @MainActor
-    private func refreshSentencesIfNeeded() async {
-        guard !card.hasGeneratedExampleSentences else { return }
-        await refreshSentences(clearExistingError: false)
-    }
-
-    @MainActor
-    private func refreshSyntax() async {
-        guard !isGeneratingLexicon else { return }
-        isGeneratingLexicon = true
-
+    private func loadBreakdownIfNeeded() async {
+        guard card.characterBreakdown.isEmpty else { return }
+        isLoadingBreakdown = true
+        defer { isLoadingBreakdown = false }
         do {
-            let input = generationInput
-            let syntax = try await service.generateWordSyntax(
-                hanzi: input.hanzi,
-                pinyin: input.pinyin,
-                english: input.english
-            )
-            card.applyWordSyntax(syntax)
-            try context.save()
+            try await prefetcher.load(.wordSyntax, for: card, in: context)
         } catch {
             presentError(error)
         }
-
-        isGeneratingLexicon = false
     }
 
     @MainActor
-    private func refreshSentences(clearExistingError: Bool = true) async {
-        guard !isGeneratingSentences else { return }
-        if clearExistingError {
-            errorMessage = nil
-        }
+    private func loadSentencesIfNeeded() async {
+        guard card.exampleSentences.isEmpty else { return }
         isGeneratingSentences = true
-
+        defer { isGeneratingSentences = false }
         do {
-            let input = generationInput
-            let sentences = try await service.generateExampleSentences(
-                hanzi: input.hanzi,
-                pinyin: input.pinyin,
-                english: input.english
-            )
-            card.applyExampleSentences(sentences)
-            try context.save()
+            try await prefetcher.load(.exampleSentences, for: card, in: context)
         } catch {
             presentError(error)
         }
+    }
 
+    @MainActor
+    private func refreshSentences() async {
+        guard !isGeneratingSentences else { return }
+        errorMessage = nil
+        isGeneratingSentences = true
+        do {
+            try await prefetcher.regenerate(.exampleSentences, for: card, in: context)
+        } catch {
+            presentError(error)
+        }
         isGeneratingSentences = false
     }
 
@@ -346,12 +331,16 @@ struct FlashcardDetailsSheet: View {
     }
 
     private var savedVocabulary: Set<String> {
-        let fromStore = Set(
-            allCards
+        vocabularyHanzi.union(savedVocabularyHanzi)
+    }
+
+    private func savedHanzi(in context: ModelContext) -> Set<String> {
+        let stored = (try? context.fetch(FetchDescriptor<Flashcard>())) ?? []
+        return Set(
+            stored
                 .filter { $0.cardKind == .vocabulary }
-                .map { $0.hanzi.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .map { normalizedHanzi($0.hanzi) }
         )
-        return fromStore.union(savedVocabularyHanzi)
     }
 
     private func moveCardKind() {
@@ -365,7 +354,8 @@ struct FlashcardDetailsSheet: View {
 
     private func existingFlashcard(for hanzi: String) -> Flashcard? {
         let target = normalizedHanzi(hanzi)
-        return allCards.first { normalizedHanzi($0.hanzi) == target && $0.cardKind == .vocabulary }
+        let stored = (try? context.fetch(FetchDescriptor<Flashcard>())) ?? []
+        return stored.first { normalizedHanzi($0.hanzi) == target && $0.cardKind == .vocabulary }
     }
 
     private func toggleWordInFlashcards(_ word: MissionWord) {
@@ -380,16 +370,16 @@ struct FlashcardDetailsSheet: View {
                 context.delete(existing)
                 try? context.save()
             }
+            vocabularyHanzi.remove(hanzi)
             savedVocabularyHanzi.remove(hanzi)
             return
         }
 
         AppHaptics.addedItem()
-        Task { await saveFlashcard(word) }
+        saveFlashcard(word)
     }
 
-    @MainActor
-    private func saveFlashcard(_ word: MissionWord) async {
+    private func saveFlashcard(_ word: MissionWord) {
         let hanzi = normalizedHanzi(word.hanzi)
         guard existingFlashcard(for: hanzi) == nil else {
             savedVocabularyHanzi.insert(hanzi)
@@ -403,38 +393,8 @@ struct FlashcardDetailsSheet: View {
         )
         context.insert(newCard)
         try? context.save()
+        vocabularyHanzi.insert(hanzi)
         savedVocabularyHanzi.insert(hanzi)
-
-        do {
-            let details = try await service.generateAll(
-                hanzi: newCard.hanzi,
-                pinyin: newCard.pinyin,
-                english: newCard.english
-            )
-            guard let live = existingFlashcard(for: hanzi) else { return }
-            live.exampleChinese = details.sentence.chinese
-            live.exampleEnglish = details.sentence.english
-            live.memoryHintChinese = details.memoryHint.chinese
-            live.memoryHintEnglish = details.memoryHint.english
-            live.memoryHint = nil
-            live.detailsGeneratedAt = .now
-            try? context.save()
-        } catch {
-            // Card still saves; details can be generated later from the quiz sheet.
-        }
+        prefetcher.prefetch(newCard, in: context)
     }
-
-    private var generationInput: GenerationInput {
-        GenerationInput(
-            hanzi: card.hanzi,
-            pinyin: card.pinyin,
-            english: card.english
-        )
-    }
-}
-
-private struct GenerationInput {
-    let hanzi: String
-    let pinyin: String
-    let english: String
 }

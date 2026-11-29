@@ -496,6 +496,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Chinese;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Daily Voice uses the microphone to record your spoken Chinese.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Daily Voice transcribes your recording into Chinese text.";
 				INFOPLIST_KEY_OPENAI_API_KEY = "$(OPENAI_API_KEY)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -532,6 +534,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Chinese;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Daily Voice uses the microphone to record your spoken Chinese.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Daily Voice transcribes your recording into Chinese text.";
 				INFOPLIST_KEY_OPENAI_API_KEY = "$(OPENAI_API_KEY)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

@@ -2,6 +2,9 @@
 //  QuizView.swift
 //  LearnChinese
 //
+//  Anki-style flip-card lesson scheduled by FSRS. Show the front, reveal the
+//  answer, then self-grade Again / Hard / Good / Easy.
+//
 
 import SwiftUI
 import SwiftData
@@ -14,23 +17,26 @@ struct QuizView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var progressRecords: [ItemProgress]
 
-    @State private var question: Question?
+    @State private var current: Flashcard?
+    @State private var frontIsChinese = true
+    @State private var revealed = false
+    @State private var previewIntervals: [FSRSRating: TimeInterval] = [:]
     @State private var correctCount = 0
-    @State private var selected: String?
+    @State private var shownCount = 0
     @State private var finished = false
     @State private var quizMode: SessionMode = .standard
     @State private var questionTypeMode: QuestionTypeMode = .chineseToEnglish
     @State private var detailCard: Flashcard?
     @State private var energyGranted = 0
     @State private var sessionKeys: Set<String> = []
-    @State private var lastPromptKey: String?
+    @State private var recentKeys: [String] = []
 
     private var required: Int { quizMode.requiredCorrect }
 
     var body: some View {
         VStack(spacing: 24) {
-            ProgressView(value: Double(correctCount), total: Double(required)) {
-                Text("\(correctCount) / \(required) correct")
+            ProgressView(value: Double(min(correctCount, required)), total: Double(required)) {
+                Text("\(min(correctCount, required)) / \(required) reviewed")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -38,17 +44,21 @@ struct QuizView: View {
 
             if finished {
                 finishedView
-            } else if let question {
-                questionView(question)
+                Spacer()
+            } else if let current {
+                Spacer()
+                cardFace(current)
+                Spacer()
+                controls(current)
+                    .padding(.bottom, 8)
             } else {
                 ContentUnavailableView(
-                    "Not enough vocabulary",
+                    "No vocabulary",
                     systemImage: "rectangle.on.rectangle",
-                    description: Text("Add at least 4 vocabulary words to start a quiz.")
+                    description: Text("Add at least 1 vocabulary word to start a lesson.")
                 )
+                Spacer()
             }
-
-            Spacer()
         }
         .padding(.top)
         .appScreenBackground()
@@ -67,62 +77,128 @@ struct QuizView: View {
         .onAppear {
             quizMode = blocker.sessionMode
             questionTypeMode = blocker.questionTypeMode
-            nextQuestion()
+            nextCard()
+        }
+        .onDisappear {
+            ChineseSentenceSpeaker.shared.stop()
         }
         .sheet(item: $detailCard) { card in
             FlashcardDetailsSheet(card: card)
         }
     }
 
+    // MARK: - Card faces
+
     @ViewBuilder
-    private func questionView(_ question: Question) -> some View {
-        VStack(spacing: 8) {
-            if question.promptIsChinese {
-                Button {
-                    detailCard = question.promptCard
-                } label: {
-                    Text(question.promptPrimary)
-                        .font(.system(size: 64, weight: .semibold))
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens word details, character breakdown, and example sentences")
-            } else {
-                Text(question.promptPrimary)
-                    .font(.system(size: 44, weight: .semibold))
-            }
-            if let secondary = question.promptSecondary {
-                Text(secondary)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical)
-
-        Text(question.instruction)
-            .font(.headline)
-
-        VStack(spacing: 12) {
-            ForEach(question.options, id: \.self) { option in
-                Button {
-                    answer(option, for: question)
-                } label: {
-                    Text(option)
-                        .frame(maxWidth: .infinity)
-                        .padding()
+    private func cardFace(_ card: Flashcard) -> some View {
+        VStack(spacing: 10) {
+            if frontIsChinese {
+                hanziText(card, size: 64)
+                if revealed {
+                    if !card.pinyin.isEmpty {
+                        Text(card.pinyin)
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(card.displayEnglish)
+                        .font(.title2.weight(.medium))
                         .foregroundStyle(Color.appForeground)
-                        .background(optionBackground(for: option, question: question))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
-                                .stroke(Color.appSecondaryBorder, lineWidth: 0.5)
-                        }
-                        .clipShape(
-                            RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
-                        )
+                        .multilineTextAlignment(.center)
                 }
-                .disabled(selected != nil)
+            } else {
+                Text(card.displayEnglish)
+                    .font(.system(size: 40, weight: .semibold))
+                    .foregroundStyle(Color.appForeground)
+                    .multilineTextAlignment(.center)
+                if revealed {
+                    hanziText(card, size: 56)
+                    if !card.pinyin.isEmpty {
+                        Text(card.pinyin)
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .padding(.horizontal)
+        .padding(.vertical)
+    }
+
+    private func hanziText(_ card: Flashcard, size: CGFloat) -> some View {
+        Button {
+            detailCard = card
+        } label: {
+            Text(card.hanzi)
+                .font(.system(size: size, weight: .semibold))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens word details, character breakdown, and example sentences")
+    }
+
+    // MARK: - Controls
+
+    @ViewBuilder
+    private func controls(_ card: Flashcard) -> some View {
+        if revealed {
+            HStack(spacing: 8) {
+                ForEach(FSRSRating.allCases) { rating in
+                    gradeButton(rating)
+                }
+            }
+            .padding(.horizontal)
+        } else {
+            Button {
+                revealed = true
+            } label: {
+                Text("Show Answer")
+                    .font(.headline)
+                    .foregroundStyle(Color.appForeground)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(Color.appSecondaryBackground)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
+                            .stroke(Color.appSecondaryBorder, lineWidth: 0.5)
+                    }
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
+                    )
+                    .contentShape(
+                        RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
+                    )
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal)
+        }
+    }
+
+    private func gradeButton(_ rating: FSRSRating) -> some View {
+        Button {
+            grade(rating)
+        } label: {
+            VStack(spacing: 4) {
+                Text(intervalLabel(for: rating))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Text(rating.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.appForeground)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Color.appSecondaryBackground)
+            .overlay {
+                RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
+                    .stroke(Color.appSecondaryBorder, lineWidth: 0.5)
+            }
+            .clipShape(
+                RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
+            )
+            .contentShape(
+                RoundedRectangle(cornerRadius: AppChrome.containerCornerRadius, style: .continuous)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var finishedView: some View {
@@ -163,39 +239,29 @@ struct QuizView: View {
         .padding()
     }
 
-    private func optionBackground(for option: String, question: Question) -> Color {
-        guard let selected else { return Color.appSecondaryBackground }
-        if option == question.answer {
-            return Color.appSecondaryBackground.opacity(0.55)
-        }
-        if option == selected {
-            return Color.appSecondaryBackground.opacity(0.7)
-        }
-        return Color.appSecondaryBackground
+    // MARK: - Session flow
+
+    private func intervalLabel(for rating: FSRSRating) -> String {
+        guard let interval = previewIntervals[rating] else { return "" }
+        return FSRSIntervalLabel.string(for: interval)
     }
 
-    private func answer(_ option: String, for question: Question) {
-        guard selected == nil else { return }
-        selected = option
-
-        if option == question.answer {
+    private func grade(_ rating: FSRSRating) {
+        AppHaptics.lightTap()
+        guard let current else { return }
+        ProgressService.recordReview(hanzi: current.hanzi, rating: rating, in: modelContext)
+        if rating.isSuccess {
             correctCount += 1
-            ProgressService.recordLessonConfirmation(hanzi: question.promptCard.hanzi, in: modelContext)
-        } else {
-            ProgressService.recordLessonMiss(hanzi: question.promptCard.hanzi, in: modelContext)
         }
-
-        let completed = correctCount >= required
-        DispatchQueue.main.asyncAfter(deadline: .now() + (completed ? 0.45 : 0.8)) {
-            if completed {
-                showLessonComplete()
-            } else {
-                nextQuestion()
-            }
+        if correctCount >= required {
+            showLessonComplete()
+        } else {
+            nextCard()
         }
     }
 
     private func showLessonComplete() {
+        ChineseSentenceSpeaker.shared.stop()
         energyGranted = quizMode.unlockMinutes
         finished = true
         SharedStore.recordActivity(.lesson)
@@ -204,92 +270,44 @@ struct QuizView: View {
         }
     }
 
-    private func nextQuestion() {
-        selected = nil
-        guard let prompt = CardPicker.pick(
-            from: cards,
+    private func nextCard() {
+        ChineseSentenceSpeaker.shared.stop()
+        revealed = false
+        guard let card = LessonScheduler.nextCard(
+            cards: cards,
             progress: progressRecords,
             sessionKeys: sessionKeys,
-            lastKey: lastPromptKey
+            recentKeys: recentKeys,
+            shownCount: shownCount
         ) else {
-            question = nil
+            current = nil
             return
         }
 
-        let key = HanziNormalizer.normalize(prompt.hanzi)
+        let key = HanziNormalizer.normalize(card.hanzi)
         sessionKeys.insert(key)
-        lastPromptKey = key
-        ProgressService.markShown(hanzi: prompt.hanzi, in: modelContext)
-        question = Question.make(from: cards, prompt: prompt, mode: questionTypeMode)
-    }
-}
-
-private struct Question {
-    let promptPrimary: String
-    let promptSecondary: String?
-    let instruction: String
-    let options: [String]
-    let answer: String
-    let promptCard: Flashcard
-    let promptIsChinese: Bool
-
-    static func make(from cards: [Flashcard], prompt: Flashcard, mode: QuestionTypeMode) -> Question? {
-        let resolvedMode: QuestionTypeMode
-        switch mode {
-        case .mixed:
-            resolvedMode = Bool.random() ? .chineseToEnglish : .englishToChinese
-        default:
-            resolvedMode = mode
+        recentKeys.append(key)
+        if recentKeys.count > LessonScheduler.recentHistoryLimit {
+            recentKeys.removeFirst(recentKeys.count - LessonScheduler.recentHistoryLimit)
         }
+        shownCount += 1
 
-        switch resolvedMode {
+        switch questionTypeMode {
         case .chineseToEnglish:
-            let pool = cards.map(\.displayEnglish)
-            guard let options = buildOptions(correct: prompt.displayEnglish, pool: pool) else { return nil }
-            return Question(
-                promptPrimary: prompt.hanzi,
-                promptSecondary: prompt.pinyin.isEmpty ? nil : prompt.pinyin,
-                instruction: "What does this mean?",
-                options: options,
-                answer: prompt.displayEnglish,
-                promptCard: prompt,
-                promptIsChinese: true
-            )
+            frontIsChinese = true
         case .englishToChinese:
-            let correct = chineseOptionText(for: prompt)
-            let pool = cards.map(chineseOptionText(for:))
-            guard let options = buildOptions(correct: correct, pool: pool) else { return nil }
-            return Question(
-                promptPrimary: prompt.displayEnglish,
-                promptSecondary: nil,
-                instruction: "Choose the Chinese translation.",
-                options: options,
-                answer: correct,
-                promptCard: prompt,
-                promptIsChinese: false
-            )
+            frontIsChinese = false
         case .mixed:
-            return nil
+            frontIsChinese = Bool.random()
         }
+
+        ProgressService.markShown(hanzi: card.hanzi, in: modelContext)
+        previewIntervals = FSRSScheduler().preview(card: fsrsCard(for: card), now: .now)
+        current = card
     }
 
-    private static func buildOptions(correct: String, pool: [String]) -> [String]? {
-        let uniquePool = Array(Set(pool))
-        guard uniquePool.count >= 4 else { return nil }
-
-        var distractors = Set<String>()
-        for candidate in uniquePool.shuffled() where candidate != correct {
-            if distractors.count >= 3 { break }
-            distractors.insert(candidate)
-        }
-        guard distractors.count == 3 else { return nil }
-        return (Array(distractors) + [correct]).shuffled()
-    }
-
-    private static func chineseOptionText(for card: Flashcard) -> String {
-        if card.pinyin.isEmpty {
-            return card.hanzi
-        }
-        return "\(card.hanzi) (\(card.pinyin))"
+    private func fsrsCard(for card: Flashcard) -> FSRSCard {
+        let keys = Set(HanziNormalizer.lookupKeys(for: card.hanzi))
+        return progressRecords.first { keys.contains($0.normalizedHanzi) }?.fsrsCard ?? FSRSCard()
     }
 }

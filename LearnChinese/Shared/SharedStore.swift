@@ -74,6 +74,7 @@ enum SharedStore {
     static let appGroup = "group.adamkuzma.LearnChinese"
     static let managedSettingsStoreName = "LearnChineseShield"
     static let deviceActivityName = "LearnChineseUnlock"
+    static let reblockWatchActivityName = "LearnChineseReblockWatch"
     static let dailyDeviceActivityName = "LearnChineseDaily"
     static let unlockThresholdEventName = "LearnChineseUnlockThreshold"
 

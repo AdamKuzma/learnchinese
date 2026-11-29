@@ -5,7 +5,7 @@
 
 import Foundation
 
-enum HanziNormalizer {
+nonisolated enum HanziNormalizer {
     static func normalize(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
             .precomposedStringWithCanonicalMapping

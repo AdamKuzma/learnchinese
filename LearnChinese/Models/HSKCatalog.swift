@@ -5,7 +5,7 @@
 
 import Foundation
 
-enum HSKSyllabus {
+nonisolated enum HSKSyllabus {
     /// Official HSK 3.0 (2026) cumulative vocabulary sizes.
     static let cumulativeVocabulary: [Int: Int] = [
         1: 300,
@@ -17,21 +17,21 @@ enum HSKSyllabus {
     ]
 }
 
-struct HSKVocabWord: Codable, Equatable, Sendable, Hashable, Identifiable {
+nonisolated struct HSKVocabWord: Codable, Equatable, Sendable, Hashable, Identifiable {
     var id: String { hanzi }
     let hanzi: String
     let pinyin: String
     let level: Int
 }
 
-struct HSKGrammarPoint: Codable, Equatable, Sendable, Hashable, Identifiable {
+nonisolated struct HSKGrammarPoint: Codable, Equatable, Sendable, Hashable, Identifiable {
     let id: String
     let level: Int
     let pattern: String
     let matchTokens: [String]
 }
 
-struct HSKCatalog: Sendable {
+nonisolated struct HSKCatalog: Sendable {
     static let bundled: HSKCatalog = {
         HSKCatalog.load(from: HSKResource.bundle) ?? HSKCatalog(vocab: [], grammar: [])
     }()
@@ -180,7 +180,7 @@ struct HSKCatalog: Sendable {
     }
 }
 
-extension HSKGrammarPoint {
+nonisolated extension HSKGrammarPoint {
     var missionTargetPhrases: [String] {
         var seen = Set<String>()
         var phrases: [String] = []
@@ -207,10 +207,10 @@ extension HSKGrammarPoint {
     }
 }
 
-private enum HSKResource {
+private nonisolated enum HSKResource {
     static var bundle: Bundle {
         Bundle(for: HSKResourceToken.self)
     }
 }
 
-private final class HSKResourceToken {}
+private nonisolated final class HSKResourceToken {}

@@ -80,14 +80,12 @@ final class Flashcard {
         }
     }
 
-    /// Mission grammar meanings are long explanations, usually "Used to…" / "Used after…".
+    /// Saved grammar explanations are full sentences. Short glosses stay vocabulary.
     static func looksLikeGrammarDefinition(_ english: String) -> Bool {
-        let trimmed = english.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 16 else { return false }
-        let lower = trimmed.lowercased()
-        guard lower.hasPrefix("used") else { return false }
-        guard let separator = lower.dropFirst(4).first else { return false }
-        return separator == " " || separator == "-" || separator == ","
+        let words = english
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: \.isWhitespace)
+        return words.count >= 5
     }
 
     var hasGeneratedDetails: Bool {

@@ -24,6 +24,7 @@ final class AppBlocker: ObservableObject {
     private let store = ManagedSettingsStore(named: .init(SharedStore.managedSettingsStoreName))
     private let center = DeviceActivityCenter()
     private let unlockActivity = DeviceActivityName(SharedStore.deviceActivityName)
+    private let reblockWatchActivity = DeviceActivityName(SharedStore.reblockWatchActivityName)
     private let dailyActivity = DeviceActivityName(SharedStore.dailyDeviceActivityName)
 
     init() {
@@ -193,25 +194,25 @@ final class AppBlocker: ObservableObject {
 
     private func scheduleReblock(unlockDuration: TimeInterval) {
         startDailyMonitoring()
-        center.stopMonitoring([unlockActivity])
+        center.stopMonitoring([unlockActivity, reblockWatchActivity])
 
-        let calendar = Calendar.current
         let now = Date()
         let unlockEnd = now.addingTimeInterval(max(unlockDuration, 1))
-        let minimumInterval: TimeInterval = 15 * 60
-
-        // Keep the 15-minute minimum by starting in the past, so intervalDidEnd
-        // lands at the real unlock time instead of 15 minutes later.
-        var startDate = now.addingTimeInterval(-60)
-        if unlockEnd.timeIntervalSince(startDate) < minimumInterval {
-            startDate = unlockEnd.addingTimeInterval(-minimumInterval)
-        }
+        let window = UnlockReblockSchedule.monitoringWindow(unlockUntil: unlockEnd, now: now)
+        let reblockAt = UnlockReblockSchedule.reblockAt(unlockUntil: unlockEnd)
+        let watchEnd = reblockAt.addingTimeInterval(UnlockReblockSchedule.minimumInterval)
+        let calendar = Calendar.current
 
         let schedule = DeviceActivitySchedule(
-            intervalStart: calendar.dateComponents([.hour, .minute], from: startDate),
-            intervalEnd: calendar.dateComponents([.hour, .minute], from: unlockEnd),
+            intervalStart: window.start,
+            intervalEnd: window.end,
             repeats: false,
             warningTime: DateComponents(minute: 1)
+        )
+        let watchSchedule = DeviceActivitySchedule(
+            intervalStart: calendar.dateComponents([.hour, .minute], from: reblockAt),
+            intervalEnd: calendar.dateComponents([.hour, .minute], from: watchEnd),
+            repeats: false
         )
 
         let eventName = DeviceActivityEvent.Name(SharedStore.unlockThresholdEventName)
@@ -238,6 +239,7 @@ final class AppBlocker: ObservableObject {
                 try? center.startMonitoring(unlockActivity, during: schedule)
             }
         }
+        try? center.startMonitoring(reblockWatchActivity, during: watchSchedule)
     }
 
     /// Keeps a repeating all-day Device Activity running so iOS can wake the

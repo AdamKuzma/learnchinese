@@ -17,6 +17,8 @@ private enum SharedConfig {
     static let selectionKey = "blockedSelection"
     static let unlockUntilKey = "unlockUntil"
     static let energyDayStartKey = "energyDayStart"
+    static let unlockActivityName = "LearnChineseUnlock"
+    static let reblockWatchActivityName = "LearnChineseReblockWatch"
     static let unlockThresholdEventName = "LearnChineseUnlockThreshold"
 }
 
@@ -25,12 +27,17 @@ class ShieldMonitor: DeviceActivityMonitor {
 
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
-        syncShield()
+        let watch = activity.rawValue == SharedConfig.reblockWatchActivityName
+        syncShield(expireIfWithin: watch ? 90 : 0)
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
-        syncShield()
+        // Unlock schedules are minute-precision. If this window is closing,
+        // treat a timestamp in the next 90 seconds as already expired so the
+        // shield comes back without waiting for the main app to open.
+        let closingUnlock = activity.rawValue == SharedConfig.unlockActivityName
+        syncShield(expireIfWithin: closingUnlock ? 90 : 0)
     }
 
     override func intervalWillEndWarning(for activity: DeviceActivityName) {
@@ -50,7 +57,7 @@ class ShieldMonitor: DeviceActivityMonitor {
         syncShield()
     }
 
-    private func syncShield(forceBlock: Bool = false) {
+    private func syncShield(forceBlock: Bool = false, expireIfWithin: TimeInterval = 0) {
         let defaults = UserDefaults(suiteName: SharedConfig.appGroup)
         let now = Date()
 
@@ -63,7 +70,8 @@ class ShieldMonitor: DeviceActivityMonitor {
         }
 
         let unlockUntil = defaults?.double(forKey: SharedConfig.unlockUntilKey) ?? 0
-        if !forceBlock, unlockUntil > now.timeIntervalSince1970 {
+        let stillUnlocked = unlockUntil > now.addingTimeInterval(expireIfWithin).timeIntervalSince1970
+        if !forceBlock, stillUnlocked {
             clearShield()
             return
         }

@@ -670,24 +670,7 @@ struct DailyMissionView: View {
         modelContext.insert(card)
         try? modelContext.save()
         markSaved(hanzi, kind: pending.kind)
-
-        do {
-            let details = try await OpenAIFlashcardDetailsService.shared.generateAll(
-                hanzi: card.hanzi,
-                pinyin: card.pinyin,
-                english: card.english
-            )
-            guard let live = existingFlashcard(for: hanzi, kind: pending.kind) else { return }
-            live.exampleChinese = details.sentence.chinese
-            live.exampleEnglish = details.sentence.english
-            live.memoryHintChinese = details.memoryHint.chinese
-            live.memoryHintEnglish = details.memoryHint.english
-            live.memoryHint = nil
-            live.detailsGeneratedAt = .now
-            try? modelContext.save()
-        } catch {
-            // Card still saves; details can be generated later from the quiz sheet.
-        }
+        FlashcardDetailsPrefetcher.shared.prefetch(card, in: modelContext)
     }
 }
 

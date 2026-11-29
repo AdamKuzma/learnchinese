@@ -11,6 +11,7 @@ struct TappableChineseSentence: View {
 
     @State private var presentedIndex: Int?
     @State private var highlightedIndex: Int?
+    @State private var wordFrames: [Int: CGRect] = [:]
 
     var body: some View {
         FlowLayout(spacing: 0, lineSpacing: lineSpacing) {
@@ -42,12 +43,18 @@ struct TappableChineseSentence: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows pinyin and translation")
-            .popover(isPresented: isPresented(index), arrowEdge: .bottom) {
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { frame in
+                wordFrames[index] = frame
+            }
+            .popover(isPresented: isPresented(index), arrowEdge: preferredArrowEdge(for: index)) {
                 WordLookupPopover(
                     word: word,
                     savedHanzi: savedHanzi,
                     onToggle: onToggle
                 )
+                .fixedSize(horizontal: false, vertical: true)
                 .presentationCompactAdaptation(.popover)
                 .presentationBackground(Color.appSecondaryBackground)
                 .background {
@@ -60,6 +67,24 @@ struct TappableChineseSentence: View {
             Text(word.hanzi)
                 .font(font)
         }
+    }
+
+    /// Arrow on `.bottom` draws the preview above the word. Near the top of the
+    /// screen that has no room, so the arrow flips and the preview opens below.
+    private func preferredArrowEdge(for index: Int) -> Edge {
+        guard let frame = wordFrames[index] else { return .bottom }
+        let screenHeight = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first?.screen.bounds.height ?? 0
+        guard screenHeight > 0 else { return .bottom }
+
+        let neededHeight: CGFloat = 180
+        let spaceAbove = frame.minY
+        let spaceBelow = screenHeight - frame.maxY
+        if spaceAbove < neededHeight, spaceBelow > spaceAbove {
+            return .top
+        }
+        return .bottom
     }
 
     private func isPresented(_ index: Int) -> Binding<Bool> {

@@ -13,25 +13,16 @@ struct CardPickCandidate: Equatable, Sendable {
     var lastShownAt: Date?
     var hasFlashcard: Bool = true
     var starCount: Int = 0
-    var missionDayCount: Int = 0
+    var retrievability: Double = 0
 
     var needsStars: Bool {
         hasFlashcard && starCount < 3
     }
 
-    var remainingMissionPractice: Int {
-        VocabStars.remainingMissionPracticeToNextStar(
-            starCount: starCount,
-            missionCount: dailyMissionCompletions,
-            missionDayCount: missionDayCount
-        )
-    }
-
     var status: LearningStatus {
         MasteryCriteria.status(
             hasFlashcard: hasFlashcard,
-            lessonConfirmations: lessonConfirmations,
-            dailyMissionCompletions: dailyMissionCompletions
+            starCount: starCount
         )
     }
 }
@@ -43,63 +34,6 @@ enum CardPicker {
     static let discoverNeedsStarsChance = 0.72
     static let deckNeedsStarsChance = 0.9
     static let vocabFocusChance = 0.84
-
-    static func pick(
-        from cards: [Flashcard],
-        progress: [ItemProgress],
-        sessionKeys: Set<String> = [],
-        lastKey: String? = nil,
-        now: Date = .now
-    ) -> Flashcard? {
-        var rng = SystemRandomNumberGenerator()
-        return pick(
-            from: cards,
-            progress: progress,
-            sessionKeys: sessionKeys,
-            lastKey: lastKey,
-            now: now,
-            rng: &rng
-        )
-    }
-
-    static func pick<R: RandomNumberGenerator>(
-        from cards: [Flashcard],
-        progress: [ItemProgress],
-        sessionKeys: Set<String> = [],
-        lastKey: String? = nil,
-        now: Date = .now,
-        rng: inout R
-    ) -> Flashcard? {
-        var cardsByKey: [String: Flashcard] = [:]
-        var candidates: [CardPickCandidate] = []
-        candidates.reserveCapacity(cards.count)
-
-        for card in cards {
-            let key = HanziNormalizer.normalize(card.hanzi)
-            guard !key.isEmpty, cardsByKey[key] == nil else { continue }
-            cardsByKey[key] = card
-            let record = progressRecord(for: key, in: progress)
-            candidates.append(
-                CardPickCandidate(
-                    key: key,
-                    lessonConfirmations: record?.lessonConfirmations ?? 0,
-                    dailyMissionCompletions: record?.dailyMissionCompletions ?? 0,
-                    lastShownAt: record?.lastShownAt
-                )
-            )
-        }
-
-        guard let picked = pickCandidate(
-            from: candidates,
-            sessionKeys: sessionKeys,
-            lastKey: lastKey,
-            now: now,
-            rng: &rng
-        ) else {
-            return nil
-        }
-        return cardsByKey[picked.key]
-    }
 
     static func pickMissionTarget(
         level: Int,
@@ -141,7 +75,8 @@ enum CardPicker {
             catalog: catalog,
             cards: cards,
             progress: progress,
-            source: source
+            source: source,
+            now: now
         )
         let excluded = excludedKeys(lastKey: lastKey, lastKeys: lastKeys)
         let focus: MissionFocus
@@ -203,7 +138,8 @@ enum CardPicker {
             catalog: catalog,
             cards: cards,
             progress: progress,
-            source: source
+            source: source,
+            now: now
         )
         guard let vocabulary = pickFromPool(
             pools.vocab,
@@ -230,28 +166,6 @@ enum CardPicker {
             return nil
         }
         return (vocabulary, grammar)
-    }
-
-    static func pickCandidate<R: RandomNumberGenerator>(
-        from candidates: [CardPickCandidate],
-        sessionKeys: Set<String> = [],
-        lastKey: String? = nil,
-        lastKeys: Set<String> = [],
-        now: Date = .now,
-        rng: inout R
-    ) -> CardPickCandidate? {
-        guard !candidates.isEmpty else { return nil }
-        if candidates.count == 1 { return candidates[0] }
-
-        let excluded = excludedKeys(lastKey: lastKey, lastKeys: lastKeys)
-        let withoutLast = excluded.isEmpty ? candidates : candidates.filter { !excluded.contains($0.key) }
-        let pool = withoutLast.isEmpty ? candidates : withoutLast
-
-        let fresh = pool.filter { candidate in
-            !sessionKeys.contains(candidate.key) && !isCoolingDown(lastShownAt: candidate.lastShownAt, now: now)
-        }
-        let active = fresh.isEmpty ? pool : fresh
-        return weightedPick(from: active, rng: &rng)
     }
 
     static func isCoolingDown(lastShownAt: Date?, now: Date) -> Bool {
@@ -328,17 +242,21 @@ enum CardPicker {
     private static func makeCandidate(
         key: String,
         savedKeys: Set<String>,
-        progress: [ItemProgress]
+        progress: [ItemProgress],
+        now: Date
     ) -> CardPickCandidate {
         let record = progressRecord(for: key, in: progress)
+        let retrievability = record.map {
+            FSRSScheduler().retrievability(of: $0.fsrsCard, now: now)
+        } ?? 0
         return CardPickCandidate(
             key: key,
             lessonConfirmations: record?.lessonConfirmations ?? 0,
             dailyMissionCompletions: record?.dailyMissionCompletions ?? 0,
             lastShownAt: record?.lastShownAt,
             hasFlashcard: HanziNormalizer.lookupKeys(for: key).contains(where: { savedKeys.contains($0) }),
-            starCount: VocabStars.count(for: record),
-            missionDayCount: record?.missionDayKeys.count ?? 0
+            starCount: VocabStars.count(for: record, now: now),
+            retrievability: retrievability
         )
     }
 
@@ -377,7 +295,8 @@ enum CardPicker {
         catalog: HSKCatalog,
         cards: [Flashcard],
         progress: [ItemProgress],
-        source: MissionVocabSource
+        source: MissionVocabSource,
+        now: Date
     ) -> (vocab: MissionTargetPool, grammar: MissionTargetPool) {
         let hskLevel = min(max(level, HSKRange.levels.lowerBound), HSKRange.levels.upperBound)
         let vocabSaved = savedLookupKeys(from: cards, kind: .vocabulary)
@@ -387,11 +306,12 @@ enum CardPicker {
             catalog: catalog,
             cards: cards,
             progress: progress,
-            savedKeys: vocabSaved
+            savedKeys: vocabSaved,
+            now: now
         )
         let vocab: MissionTargetPool
         if source == .practiceDeck {
-            let deck = savedVocabPool(cards: cards, progress: progress, savedKeys: vocabSaved)
+            let deck = savedVocabPool(cards: cards, progress: progress, savedKeys: vocabSaved, now: now)
             vocab = deck.candidates.isEmpty ? catalogVocab : deck
         } else {
             vocab = catalogVocab
@@ -408,7 +328,7 @@ enum CardPicker {
                     meaning: flashcardField(\.displayEnglish, for: phrase, kind: .grammar, cards: cards),
                     focus: .grammar
                 )
-                grammarCandidates.append(makeCandidate(key: phrase, savedKeys: grammarSaved, progress: progress))
+                grammarCandidates.append(makeCandidate(key: phrase, savedKeys: grammarSaved, progress: progress, now: now))
             }
         }
 
@@ -423,7 +343,8 @@ enum CardPicker {
         catalog: HSKCatalog,
         cards: [Flashcard],
         progress: [ItemProgress],
-        savedKeys: Set<String>
+        savedKeys: Set<String>,
+        now: Date
     ) -> MissionTargetPool {
         var targets: [String: DailyMissionTargetWord] = [:]
         var candidates: [CardPickCandidate] = []
@@ -436,7 +357,7 @@ enum CardPicker {
                 meaning: flashcardField(\.displayEnglish, for: key, kind: .vocabulary, cards: cards),
                 focus: .vocabulary
             )
-            candidates.append(makeCandidate(key: key, savedKeys: savedKeys, progress: progress))
+            candidates.append(makeCandidate(key: key, savedKeys: savedKeys, progress: progress, now: now))
         }
         return MissionTargetPool(candidates: candidates, targets: targets)
     }
@@ -444,7 +365,8 @@ enum CardPicker {
     private static func savedVocabPool(
         cards: [Flashcard],
         progress: [ItemProgress],
-        savedKeys: Set<String>
+        savedKeys: Set<String>,
+        now: Date
     ) -> MissionTargetPool {
         var targets: [String: DailyMissionTargetWord] = [:]
         var candidates: [CardPickCandidate] = []
@@ -452,7 +374,7 @@ enum CardPicker {
             let key = HanziNormalizer.normalize(card.hanzi)
             guard !key.isEmpty, targets[key] == nil else { continue }
             targets[key] = DailyMissionTargetWord(card: card)
-            candidates.append(makeCandidate(key: key, savedKeys: savedKeys, progress: progress))
+            candidates.append(makeCandidate(key: key, savedKeys: savedKeys, progress: progress, now: now))
         }
         return MissionTargetPool(candidates: candidates, targets: targets)
     }
@@ -528,8 +450,8 @@ enum CardPicker {
 
     private static func nextStarWeight(_ candidate: CardPickCandidate) -> Double {
         VocabStars.missionPickWeight(
-            remainingPractice: candidate.remainingMissionPractice,
-            starCount: candidate.starCount
+            starCount: candidate.starCount,
+            retrievability: candidate.retrievability
         )
     }
 

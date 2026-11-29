@@ -1,7 +1,7 @@
 import Foundation
 import NaturalLanguage
 
-enum ChineseWordSegmenter {
+nonisolated enum ChineseWordSegmenter {
     static func resolvedWords(sentence: String, provided: [MissionWord]) -> [MissionWord] {
         let compactSentence = compact(sentence)
         let compactProvided = compact(provided.map(\.hanzi).joined())
@@ -42,7 +42,7 @@ enum ChineseWordSegmenter {
     }
 }
 
-extension Character {
+nonisolated extension Character {
     var isCJK: Bool {
         unicodeScalars.contains { scalar in
             (0x3400...0x4DBF).contains(scalar.value)

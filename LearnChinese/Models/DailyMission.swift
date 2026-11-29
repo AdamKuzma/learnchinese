@@ -5,7 +5,7 @@
 
 import Foundation
 
-enum MissionDifficulty: String, CaseIterable, Codable, Identifiable, Sendable {
+nonisolated enum MissionDifficulty: String, CaseIterable, Codable, Identifiable, Sendable {
     case easy
     case medium
     case hard
@@ -87,7 +87,7 @@ enum MissionVocabSource: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
-enum MissionTheme: String, CaseIterable, Codable, Identifiable, Sendable {
+nonisolated enum MissionTheme: String, CaseIterable, Codable, Identifiable, Sendable {
     case everydayLife
     case travel
     case social
@@ -283,7 +283,7 @@ enum MissionTheme: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
-enum MissionPromptVariety {
+nonisolated enum MissionPromptVariety {
     static let situationShapes: [String] = [
         "Address the learner as 你. Do not introduce a named third person.",
         "The situation is a notice, sign, announcement, menu, or ticket board. No character names.",
@@ -315,7 +315,7 @@ enum MissionPromptVariety {
     ]
 }
 
-enum MissionFocus: String, CaseIterable, Codable, Sendable {
+nonisolated enum MissionFocus: String, CaseIterable, Codable, Sendable {
     case vocabulary
     case grammar
 
@@ -334,7 +334,7 @@ enum MissionFocus: String, CaseIterable, Codable, Sendable {
     }
 }
 
-struct HSKRange: Equatable, Sendable {
+nonisolated struct HSKRange: Equatable, Sendable {
     static let levels = 1...6
     static let defaultLevel = 3
     static let `default` = HSKRange(min: defaultLevel, max: defaultLevel)
@@ -366,7 +366,7 @@ struct HSKRange: Equatable, Sendable {
     }
 }
 
-struct DailyMissionTargetWord: Sendable {
+nonisolated struct DailyMissionTargetWord: Sendable {
     let hanzi: String
     let pinyin: String
     let meaning: String
@@ -389,7 +389,7 @@ struct DailyMissionTargetWord: Sendable {
     }
 }
 
-struct MissionWord: Sendable, Codable, Hashable {
+nonisolated struct MissionWord: Sendable, Codable, Hashable {
     var hanzi: String
     var pinyin: String
     var english: String
@@ -421,7 +421,7 @@ struct MissionWord: Sendable, Codable, Hashable {
     }
 }
 
-struct DailyMission: Sendable, Decodable {
+nonisolated struct DailyMission: Sendable, Decodable {
     var focus: MissionFocus
     var hanzi: String
     var pinyin: String
@@ -482,7 +482,7 @@ struct DailyMission: Sendable, Decodable {
     }
 }
 
-private extension KeyedDecodingContainer {
+private nonisolated extension KeyedDecodingContainer {
     func decodeFlexibleString(_ key: Key) -> String {
         if let value = try? decodeIfPresent(String.self, forKey: key) {
             return value
@@ -491,7 +491,7 @@ private extension KeyedDecodingContainer {
     }
 }
 
-struct DailyMissionEvaluation: Sendable {
+nonisolated struct DailyMissionEvaluation: Sendable {
     let success: Bool
     let meaning: Int
     let grammar: Int
@@ -502,7 +502,7 @@ struct DailyMissionEvaluation: Sendable {
     let naturalChinese: String
 }
 
-private extension Int {
+private nonisolated extension Int {
     func clamped(to range: ClosedRange<Int>) -> Int {
         Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
     }

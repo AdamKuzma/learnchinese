@@ -4,11 +4,14 @@
 //
 
 import SwiftUI
+import SwiftData
 import PhotosUI
 import UIKit
 
 struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
+    @Query private var cards: [Flashcard]
+    @Query private var progressRecords: [ItemProgress]
 
     @State private var profileImage: UIImage?
     @State private var pickerItem: PhotosPickerItem?
@@ -36,6 +39,7 @@ struct ProfileView: View {
                         streakSection
                         monthGridSection
                     }
+                    starsSection
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -163,6 +167,53 @@ struct ProfileView: View {
             completedDays: ActivityHistory.completedDays(),
             firstActivity: ActivityHistory.firstActivityDate()
         )
+    }
+
+    private var starsSection: some View {
+        let counts = starCounts
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Vocabulary")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            HStack(alignment: .top) {
+                ForEach(0...3, id: \.self) { stars in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(starTitle(stars))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Text("\(counts[stars])")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(Color.appForeground)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private var starCounts: [Int] {
+        let progressByKey = Dictionary(
+            progressRecords.map { ($0.normalizedHanzi, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let now = Date()
+        var counts = [0, 0, 0, 0]
+        for card in cards where card.cardKind == .vocabulary {
+            let record = HanziNormalizer.lookupKeys(for: card.hanzi).lazy.compactMap { progressByKey[$0] }.first
+            counts[VocabStars.count(for: record, now: now)] += 1
+        }
+        return counts
+    }
+
+    private func starTitle(_ stars: Int) -> String {
+        switch stars {
+        case 0: return "No stars"
+        case 1: return "1 star"
+        default: return "\(stars) stars"
+        }
     }
 }
 
@@ -450,10 +501,13 @@ struct ContributionGridLayout {
             let year = calendar.component(.year, from: date)
             let month = calendar.component(.month, from: date)
             let startYear = calendar.component(.year, from: start)
+            // Format with the layout's own calendar so labels match the grid
+            // regardless of the system timezone.
+            let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
             if year != nowYear || (month == 1 && startYear != nowYear) {
-                return date.formatted(.dateTime.month(.abbreviated).year())
+                return date.formatted(style.month(.abbreviated).year())
             }
-            return date.formatted(.dateTime.month(.abbreviated))
+            return date.formatted(style.month(.abbreviated))
         }
         return nil
     }

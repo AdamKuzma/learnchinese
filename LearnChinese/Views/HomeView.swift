@@ -12,6 +12,7 @@ struct HomeView: View {
     @EnvironmentObject private var blocker: AppBlocker
     @Environment(\.modelContext) private var modelContext
     @Query private var cards: [Flashcard]
+    @Query private var progressRecords: [ItemProgress]
 
     @State private var showQuiz = false
     @State private var showProfile = false
@@ -79,6 +80,15 @@ struct HomeView: View {
             .appListRowBackground()
 
             Section {
+                NavigationLink {
+                    DailyVoiceView()
+                } label: {
+                    Label("Daily Voice", systemImage: "mic.fill")
+                }
+            }
+            .appListRowBackground()
+
+            Section {
                 Button {
                     showQuiz = true
                 } label: {
@@ -94,6 +104,8 @@ struct HomeView: View {
             } footer: {
                 if !canStartQuiz {
                     Text(quizDisabledReason)
+                } else {
+                    Text(lessonQueueSummary)
                 }
             }
             .appListRowBackground()
@@ -136,6 +148,8 @@ struct HomeView: View {
             loadProfilePhoto()
             Flashcard.restoreSavedKinds(in: modelContext)
             Flashcard.capitalizeStoredVocabularyEnglish(in: modelContext)
+            ProgressService.seedFSRSIfNeeded(in: modelContext)
+            FlashcardDetailsPrefetcher.shared.prefetchMissingDetails(in: modelContext)
         }
         .onChange(of: showProfile) { _, isShowing in
             if !isShowing {
@@ -170,17 +184,22 @@ struct HomeView: View {
     }
 
     private var canStartQuiz: Bool {
-        vocabularyCards.count >= 4 && blocker.hasBlockedApps
+        !vocabularyCards.isEmpty && blocker.hasBlockedApps
     }
 
     private var quizDisabledReason: String {
         if !blocker.hasBlockedApps {
             return "Select at least one app to block first."
         }
-        if vocabularyCards.count < 4 {
-            return "Add at least 4 vocabulary words to start a quiz."
+        if vocabularyCards.isEmpty {
+            return "Add at least 1 vocabulary word to start a lesson."
         }
         return ""
+    }
+
+    private var lessonQueueSummary: String {
+        let counts = LessonScheduler.queueCounts(cards: vocabularyCards, progress: progressRecords)
+        return "\(counts.due) due \u{00B7} \(counts.new) new"
     }
 }
 

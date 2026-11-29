@@ -5,14 +5,9 @@
 
 import Foundation
 
-struct FlashcardSentenceDetails: Sendable {
+nonisolated struct FlashcardSentenceDetails: Sendable {
     let chinese: String
     let english: String
-}
-
-struct FlashcardGeneratedDetails: Sendable {
-    let sentence: FlashcardSentenceDetails
-    let memoryHint: FlashcardSentenceDetails
 }
 
 actor OpenAIFlashcardDetailsService {
@@ -25,6 +20,7 @@ actor OpenAIFlashcardDetailsService {
     private var unusedScenesByTheme: [MissionTheme: [String]] = [:]
     private var unusedSituationShapes: [String] = []
     private var unusedTaskShapes: [String] = []
+    private var unusedVoiceTopicsByLevel: [Int: [String]] = [:]
 
     init(
         urlSession: URLSession = .shared,
@@ -32,33 +28,6 @@ actor OpenAIFlashcardDetailsService {
     ) {
         self.urlSession = urlSession
         self.apiKeyProvider = apiKeyProvider
-    }
-
-    func generateAll(hanzi: String, pinyin: String, english: String) async throws -> FlashcardGeneratedDetails {
-        let prompt = """
-        Generate study details for this Mandarin flashcard.
-        Chinese word: \(hanzi)
-        Pinyin: \(pinyin.isEmpty ? "unknown" : pinyin)
-        English meaning: \(english)
-
-        Return JSON with exactly these string keys:
-        sentenceChinese: one natural, short Chinese example sentence using the word
-        sentenceEnglish: the English translation of sentenceChinese
-        memoryHintChinese: a concise memory hint written in simplified Chinese, explaining character parts, word logic, sound, or imagery
-        memoryHintEnglish: the English translation of memoryHintChinese
-        """
-
-        let response: DetailsResponse = try await completeJSON(prompt: prompt)
-        return FlashcardGeneratedDetails(
-            sentence: FlashcardSentenceDetails(
-                chinese: response.sentenceChinese,
-                english: response.sentenceEnglish
-            ),
-            memoryHint: FlashcardSentenceDetails(
-                chinese: response.memoryHintChinese,
-                english: response.memoryHintEnglish
-            )
-        )
     }
 
     func generateSentence(hanzi: String, pinyin: String, english: String) async throws -> FlashcardSentenceDetails {
@@ -498,6 +467,65 @@ actor OpenAIFlashcardDetailsService {
         )
     }
 
+    func generateDailyVoicePrompt(level: Int) async throws -> DailyVoicePrompt {
+        let hskLevel = DailyVoiceLevel.normalized(level)
+        let topic = nextVoiceTopic(level: hskLevel)
+        let prompt = """
+        Create one speaking prompt for a Mandarin learner.
+        HSK level: \(hskLevel)
+        Topic to use for THIS prompt: \(topic)
+
+        \(DailyVoiceLevel.speakingGuidance(for: hskLevel))
+
+        The learner will answer out loud in Chinese. They cannot type.
+        The prompt is a question or a short request, not a sample answer.
+
+        Return JSON with exactly these string keys:
+        promptChinese: the prompt in simplified Chinese, as a person would say it out loud. Match HSK \(hskLevel).
+        promptEnglish: a natural English translation of promptChinese.
+        """
+
+        let response: DailyVoicePromptResponse = try await completeJSON(
+            prompt: prompt,
+            systemPrompt: "You are a concise Mandarin tutor. Return only valid JSON. Write a fresh spoken prompt. Do not include a sample answer.",
+            temperature: 1.0
+        )
+
+        let chinese = response.promptChinese.trimmingCharacters(in: .whitespacesAndNewlines)
+        let english = response.promptEnglish.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !chinese.isEmpty, !english.isEmpty else {
+            throw OpenAIFlashcardDetailsError.emptyResponse
+        }
+        return DailyVoicePrompt(chinese: chinese, english: english, hskLevel: hskLevel)
+    }
+
+    func evaluateDailyVoice(prompt: DailyVoicePrompt, transcript: String) async throws -> DailyVoiceEvaluation {
+        guard let request = DailyVoiceEvaluationPolicy.spokenRequest(prompt: prompt, transcript: transcript) else {
+            throw DailyVoiceError.blankAnswer
+        }
+
+        let response: DailyVoiceEvaluationResponse = try await completeJSON(
+            prompt: request,
+            systemPrompt: "You are a generous Mandarin speaking tutor. Return only valid JSON. This was a voice message. Ignore punctuation and do not grade sentence structure strictly.",
+            temperature: 0.3
+        )
+        return DailyVoiceEvaluation(fluent: response.fluent, feedback: response.feedback)
+    }
+
+    private func nextVoiceTopic(level: Int) -> String {
+        let bank = DailyVoiceLevel.topics(for: level)
+        var remaining = unusedVoiceTopicsByLevel[level] ?? []
+        if remaining.isEmpty {
+            remaining = bank.shuffled()
+        }
+        guard let topic = remaining.first else {
+            return "something ordinary from today"
+        }
+        remaining.removeFirst()
+        unusedVoiceTopicsByLevel[level] = remaining
+        return topic
+    }
+
     func evaluate(mission: DailyMission, userChinese: String) async throws -> DailyMissionEvaluation {
         let grammarTargetNote: String
         if mission.hasGrammarTarget {
@@ -660,7 +688,7 @@ enum OpenAIFlashcardDetailsError: LocalizedError {
     }
 }
 
-private enum OpenAIAPIKey {
+private nonisolated enum OpenAIAPIKey {
     static func resolve() -> String? {
         if let value = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !value.isEmpty {
             return value
@@ -688,7 +716,7 @@ private enum OpenAIAPIKey {
     }
 }
 
-private struct ChatCompletionRequest: Encodable {
+private nonisolated struct ChatCompletionRequest: Encodable {
     let model: String
     let messages: [ChatMessage]
     let temperature: Double
@@ -713,16 +741,16 @@ private struct ChatCompletionRequest: Encodable {
     }
 }
 
-private struct ChatMessage: Codable {
+private nonisolated struct ChatMessage: Codable {
     let role: String
     let content: String?
 }
 
-private struct ResponseFormat: Encodable {
+private nonisolated struct ResponseFormat: Encodable {
     let type: String
 }
 
-private struct ChatCompletionResponse: Decodable {
+private nonisolated struct ChatCompletionResponse: Decodable {
     let choices: [Choice]
 
     struct Choice: Decodable {
@@ -730,28 +758,21 @@ private struct ChatCompletionResponse: Decodable {
     }
 }
 
-private struct DetailsResponse: Decodable {
-    let sentenceChinese: String
-    let sentenceEnglish: String
-    let memoryHintChinese: String
-    let memoryHintEnglish: String
-}
-
-private struct SentenceResponse: Decodable {
+private nonisolated struct SentenceResponse: Decodable {
     let sentenceChinese: String
     let sentenceEnglish: String
 }
 
-private struct MemoryHintResponse: Decodable {
+private nonisolated struct MemoryHintResponse: Decodable {
     let memoryHintChinese: String
     let memoryHintEnglish: String
 }
 
-private struct ExampleSentencesResponse: Decodable {
+private nonisolated struct ExampleSentencesResponse: Decodable {
     let sentences: [FlashcardExampleSentence]
 }
 
-private struct WordLookupResponse: Decodable {
+private nonisolated struct WordLookupResponse: Decodable {
     let pinyin: String
     let english: String
 
@@ -766,7 +787,17 @@ private struct WordLookupResponse: Decodable {
     }
 }
 
-private struct EvaluationResponse: Decodable {
+private nonisolated struct DailyVoicePromptResponse: Decodable {
+    let promptChinese: String
+    let promptEnglish: String
+}
+
+private nonisolated struct DailyVoiceEvaluationResponse: Decodable {
+    let fluent: Bool
+    let feedback: String
+}
+
+private nonisolated struct EvaluationResponse: Decodable {
     let meaning: Int
     let grammar: Int
     let naturalness: Int
@@ -776,7 +807,7 @@ private struct EvaluationResponse: Decodable {
     let naturalChinese: String
 }
 
-private extension Int {
+private nonisolated extension Int {
     func clamped(to range: ClosedRange<Int>) -> Int {
         Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
     }

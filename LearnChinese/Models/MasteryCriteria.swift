@@ -20,19 +20,14 @@ enum LearningStatus: String, Equatable, Sendable, CaseIterable {
 }
 
 enum MasteryCriteria {
-    static let requiredLessonConfirmations = 10
-    static let requiredDailyMissionCompletions = 2
+    /// A word is mastered once it reaches the full FSRS-based star rating.
+    static let requiredStars = 3
 
     static func status(
         hasFlashcard: Bool,
-        lessonConfirmations: Int,
-        dailyMissionCompletions: Int
+        starCount: Int
     ) -> LearningStatus {
         guard hasFlashcard else { return .notLearned }
-        if lessonConfirmations >= requiredLessonConfirmations,
-           dailyMissionCompletions >= requiredDailyMissionCompletions {
-            return .mastered
-        }
-        return .learning
+        return starCount >= requiredStars ? .mastered : .learning
     }
 }

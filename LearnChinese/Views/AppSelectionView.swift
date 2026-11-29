@@ -10,6 +10,7 @@ struct AppSelectionView: View {
     @EnvironmentObject private var blocker: AppBlocker
     @State private var showPicker = false
     @State private var draftSelection = FamilyActivitySelection()
+    @State private var clearArmed = false
 
     var body: some View {
         List {
@@ -20,27 +21,42 @@ struct AppSelectionView: View {
                 } label: {
                     Label("Choose apps & categories", systemImage: "square.grid.2x2")
                 }
-            } footer: {
-                Text("Current lesson: \(blocker.sessionMode.title) (\(blocker.sessionMode.summary)).")
             }
             .appListRowBackground()
 
             Section("Currently selected") {
                 let appCount = blocker.selection.applicationTokens.count
                 let categoryCount = blocker.selection.categoryTokens.count
+                let hasSelection = appCount > 0 || categoryCount > 0
 
-                VStack(alignment: .leading, spacing: 12) {
-                    if appCount == 0 && categoryCount == 0 {
-                        Text("Nothing selected")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Label("\(appCount) app\(appCount == 1 ? "" : "s")", systemImage: "app.badge")
-                        if categoryCount > 0 {
-                            Label("\(categoryCount) categor\(categoryCount == 1 ? "y" : "ies")", systemImage: "folder")
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if hasSelection {
+                            Label("\(appCount) app\(appCount == 1 ? "" : "s")", systemImage: "app.badge")
+                            if categoryCount > 0 {
+                                Label("\(categoryCount) categor\(categoryCount == 1 ? "y" : "ies")", systemImage: "folder")
+                            }
+                        } else {
+                            Text("Nothing selected")
+                                .foregroundStyle(.secondary)
                         }
-                        Button("Clear selection", role: .destructive) {
-                            blocker.updateSelection(FamilyActivitySelection())
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if hasSelection {
+                        Button(clearArmed ? "Confirm" : "Clear") {
+                            if clearArmed {
+                                clearArmed = false
+                                blocker.updateSelection(FamilyActivitySelection())
+                            } else {
+                                clearArmed = true
+                            }
                         }
+                        .buttonStyle(.borderless)
+                        .fontWeight(clearArmed ? .semibold : .regular)
+                        .foregroundStyle(.red)
+                        .accessibilityLabel(clearArmed ? "Confirm clear" : "Clear")
+                        .accessibilityHint(clearArmed ? "Clears every selected app and category." : "Tap again to confirm.")
                     }
                 }
             }
@@ -53,6 +69,7 @@ struct AppSelectionView: View {
             if !isShowing {
                 blocker.updateSelection(draftSelection)
             }
+            clearArmed = false
         }
     }
 }

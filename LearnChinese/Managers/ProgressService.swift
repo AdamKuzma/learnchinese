@@ -7,55 +7,52 @@ import Foundation
 import SwiftData
 
 enum ProgressService {
+    /// Marks records whose legacy progress has been seeded into FSRS.
+    static let currentSchedulerVersion = 1
+    /// Seeded stability doubles per distinct practice day but never exceeds
+    /// this cap, so migrated words start with at most 1 star.
+    static let maxSeededStabilityDays = 21.0
+
     static func status(
         hasFlashcard: Bool,
-        lessonConfirmations: Int,
-        dailyMissionCompletions: Int
+        starCount: Int
     ) -> LearningStatus {
-        MasteryCriteria.status(
-            hasFlashcard: hasFlashcard,
-            lessonConfirmations: lessonConfirmations,
-            dailyMissionCompletions: dailyMissionCompletions
-        )
+        MasteryCriteria.status(hasFlashcard: hasFlashcard, starCount: starCount)
     }
 
     static func status(
         for hanzi: String,
         cards: [Flashcard],
-        progress: [ItemProgress]
+        progress: [ItemProgress],
+        now: Date = .now
     ) -> LearningStatus {
         let key = HanziNormalizer.normalize(hanzi)
         let hasFlashcard = cards.contains { HanziNormalizer.normalize($0.hanzi) == key }
         let record = progressRecord(for: key, in: progress)
         return status(
             hasFlashcard: hasFlashcard,
-            lessonConfirmations: record?.lessonConfirmations ?? 0,
-            dailyMissionCompletions: record?.dailyMissionCompletions ?? 0
+            starCount: VocabStars.count(for: record, now: now)
         )
     }
 
+    /// Applies an FSRS review. Successful ratings (Hard/Good/Easy) also keep
+    /// the legacy confirmation counters, day keys, and activity log updated.
     @discardableResult
-    static func recordLessonConfirmation(
+    static func recordReview(
         hanzi: String,
+        rating: FSRSRating,
         in context: ModelContext,
         at date: Date = .now,
         calendar: Calendar = .current
     ) -> ItemProgress {
         let record = progress(for: hanzi, in: context)
-        record.lessonConfirmations += 1
-        recordSuccessfulActivity(on: record, kind: .recall, at: date, calendar: calendar)
-        recordActivity(on: date, in: context, calendar: calendar)
-        try? context.save()
-        return record
-    }
-
-    @discardableResult
-    static func recordLessonMiss(
-        hanzi: String,
-        in context: ModelContext
-    ) -> ItemProgress {
-        let record = progress(for: hanzi, in: context)
-        record.lessonConfirmations = max(0, record.lessonConfirmations - 1)
+        applyReview(on: record, rating: rating, at: date, calendar: calendar)
+        record.lastShownAt = date
+        if rating.isSuccess {
+            record.lessonConfirmations += 1
+            recordSuccessfulActivity(on: record, kind: .recall, at: date, calendar: calendar)
+            recordActivity(on: date, in: context, calendar: calendar)
+        }
         try? context.save()
         return record
     }
@@ -69,10 +66,83 @@ enum ProgressService {
     ) -> ItemProgress {
         let record = progress(for: hanzi, in: context)
         record.dailyMissionCompletions += 1
+        // Producing the word in a mission sentence is real recall evidence.
+        applyReview(on: record, rating: .good, at: date, calendar: calendar)
         recordSuccessfulActivity(on: record, kind: .mission, at: date, calendar: calendar)
         recordActivity(on: date, in: context, calendar: calendar)
         try? context.save()
         return record
+    }
+
+    private static func applyReview(
+        on record: ItemProgress,
+        rating: FSRSRating,
+        at date: Date,
+        calendar: Calendar
+    ) {
+        if record.fsrsCard.state == .new, record.introducedAt == nil {
+            record.introducedAt = date
+        }
+        updateRecallScore(on: record, rating: rating, at: date, calendar: calendar)
+        record.schedulerVersion = currentSchedulerVersion
+        record.fsrsCard = FSRSScheduler().review(card: record.fsrsCard, rating: rating, now: date)
+    }
+
+    /// Only the first answer of a day counts: later same-day answers come
+    /// after the learner has already seen the card.
+    private static func updateRecallScore(
+        on record: ItemProgress,
+        rating: FSRSRating,
+        at date: Date,
+        calendar: Calendar
+    ) {
+        if record.recallScore < 0 {
+            record.recallScore = VocabStars.initialScore(for: record)
+        }
+        let day = DayKeyStore.key(for: date, calendar: calendar)
+        guard record.recallScoreDay != day else { return }
+
+        let card = record.fsrsCard
+        var onTime = true
+        if let last = card.lastReview, let due = card.due, due > last {
+            onTime = date >= last.addingTimeInterval(due.timeIntervalSince(last) / 2)
+        }
+        record.recallScore = VocabStars.applying(rating, onTime: onTime, to: record.recallScore)
+        record.recallScoreDay = day
+    }
+
+    /// One-time migration: converts legacy confirmation counts into an
+    /// approximate FSRS memory state so practiced words are not treated as new.
+    static func seedFSRSIfNeeded(
+        in context: ModelContext,
+        now: Date = .now
+    ) {
+        let records = (try? context.fetch(FetchDescriptor<ItemProgress>())) ?? []
+        var didChange = false
+        for record in records where record.schedulerVersion < currentSchedulerVersion {
+            record.schedulerVersion = currentSchedulerVersion
+            didChange = true
+            guard record.lessonConfirmations > 0, record.fsrsCard.state == .new else { continue }
+
+            let scheduler = FSRSScheduler()
+            let days = max(1, record.reviewDayCount)
+            let stability = min(2.3 * pow(2.0, Double(days - 1)), maxSeededStabilityDays)
+            let lastReview = record.lastActivityAt ?? record.lastShownAt ?? now
+
+            var card = FSRSCard()
+            card.state = .review
+            card.stability = stability
+            card.difficulty = scheduler.initialDifficulty(for: .good)
+            card.lastReview = lastReview
+            card.reps = record.lessonConfirmations
+            let intervalDays = scheduler.nextIntervalDays(stability: stability)
+            card.due = lastReview.addingTimeInterval(intervalDays * FSRSScheduler.secondsPerDay)
+            record.fsrsCard = card
+            record.introducedAt = record.firstActivityAt ?? lastReview
+        }
+        if didChange {
+            try? context.save()
+        }
     }
 
     @discardableResult
@@ -216,8 +286,7 @@ enum ProgressService {
         let record = keys.compactMap { progressByKey[$0] }.first
         return status(
             hasFlashcard: hasCard,
-            lessonConfirmations: record?.lessonConfirmations ?? 0,
-            dailyMissionCompletions: record?.dailyMissionCompletions ?? 0
+            starCount: VocabStars.count(for: record)
         )
     }
 

@@ -23,12 +23,11 @@ struct HanziNormalizerTests {
 }
 
 struct LearningStatusTests {
-    @Test func neverAddedIsNotLearnedEvenWithCounters() {
+    @Test func neverAddedIsNotLearnedEvenWithFullStars() {
         #expect(
             MasteryCriteria.status(
                 hasFlashcard: false,
-                lessonConfirmations: 10,
-                dailyMissionCompletions: 2
+                starCount: 3
             ) == .notLearned
         )
     }
@@ -37,41 +36,63 @@ struct LearningStatusTests {
         #expect(
             MasteryCriteria.status(
                 hasFlashcard: true,
-                lessonConfirmations: 0,
-                dailyMissionCompletions: 0
+                starCount: 0
             ) == .learning
         )
     }
 
-    @Test func tenQuizAndZeroMissionsIsLearning() {
+    @Test func twoStarsIsStillLearning() {
         #expect(
             MasteryCriteria.status(
                 hasFlashcard: true,
-                lessonConfirmations: 10,
-                dailyMissionCompletions: 0
+                starCount: 2
             ) == .learning
         )
     }
 
-    @Test func nineQuizAndTwoMissionsIsLearning() {
+    @Test func threeStarsIsMastered() {
         #expect(
             MasteryCriteria.status(
                 hasFlashcard: true,
-                lessonConfirmations: 9,
-                dailyMissionCompletions: 2
-            ) == .learning
-        )
-    }
-
-    @Test func tenQuizAndTwoMissionsIsMastered() {
-        #expect(
-            MasteryCriteria.status(
-                hasFlashcard: true,
-                lessonConfirmations: 10,
-                dailyMissionCompletions: 2
+                starCount: 3
             ) == .mastered
         )
     }
+}
+
+/// Builds an `ItemProgress` whose FSRS state is worth the given star count
+/// when evaluated at `now`.
+@MainActor
+func makeStarProgress(
+    _ hanzi: String,
+    stars: Int,
+    now: Date = .now
+) -> ItemProgress {
+    let progress = ItemProgress(normalizedHanzi: hanzi)
+    guard stars > 0 else { return progress }
+
+    var card = FSRSCard()
+    card.state = .review
+    card.difficulty = 5
+    card.lastReview = now
+    card.successStreak = 3
+    card.reps = 10
+
+    let dayKeys = (1...10).map { String(format: "2026-01-%02d", $0) }
+    switch stars {
+    case 1:
+        card.stability = 10
+        progress.recallDayKeys = Set(dayKeys.prefix(2))
+    case 2:
+        card.stability = 60
+        progress.recallDayKeys = Set(dayKeys.prefix(4))
+    default:
+        card.stability = 200
+        progress.recallDayKeys = Set(dayKeys.prefix(6))
+    }
+    card.due = now.addingTimeInterval((card.stability ?? 1) * FSRSScheduler.secondsPerDay)
+    progress.fsrsCard = card
+    return progress
 }
 
 struct CatalogFixture {
@@ -210,8 +231,10 @@ struct ProgressAggregationTests {
         #expect(grammar.cardKind == .grammar)
         #expect(vocab.cardKind == .vocabulary)
         #expect(Flashcard.looksLikeGrammarDefinition("Used after a verb to show change"))
+        #expect(Flashcard.looksLikeGrammarDefinition("a particle that marks completion"))
         #expect(!Flashcard.looksLikeGrammarDefinition("Used"))
         #expect(!Flashcard.looksLikeGrammarDefinition("completed action"))
+        #expect(!Flashcard.looksLikeGrammarDefinition("four word short gloss"))
     }
 
     @MainActor
@@ -253,30 +276,26 @@ struct ProgressAggregationTests {
     }
 
     @MainActor
-    @Test func masteredRequiresBothThresholds() throws {
+    @Test func masteredRequiresThreeStars() throws {
         let context = try makeContext()
         let card = Flashcard(hanzi: "爱", pinyin: "ài", english: "love")
         context.insert(card)
 
-        let almost = ItemProgress(
-            normalizedHanzi: "爱",
-            lessonConfirmations: 10,
-            dailyMissionCompletions: 1
-        )
-        context.insert(almost)
+        let twoStars = makeStarProgress("爱", stars: 2)
+        context.insert(twoStars)
 
         let learningSnapshot = ProgressService.snapshot(
             cards: [card],
-            progress: [almost],
+            progress: [twoStars],
             catalog: CatalogFixture.catalog
         )
         #expect(learningSnapshot.progress(for: 1)?.vocabLearning == 1)
         #expect(learningSnapshot.progress(for: 1)?.vocabMastered == 0)
 
-        almost.dailyMissionCompletions = 2
+        let threeStars = makeStarProgress("爱", stars: 3)
         let masteredSnapshot = ProgressService.snapshot(
             cards: [card],
-            progress: [almost],
+            progress: [threeStars],
             catalog: CatalogFixture.catalog
         )
         #expect(masteredSnapshot.progress(for: 1)?.vocabLearning == 0)
@@ -284,13 +303,9 @@ struct ProgressAggregationTests {
     }
 
     @MainActor
-    @Test func deletingFlashcardReturnsNotLearnedWhileKeepingCounters() throws {
+    @Test func deletingFlashcardReturnsNotLearnedWhileKeepingProgress() throws {
         let context = try makeContext()
-        let progress = ItemProgress(
-            normalizedHanzi: "爱",
-            lessonConfirmations: 10,
-            dailyMissionCompletions: 2
-        )
+        let progress = makeStarProgress("爱", stars: 3)
         context.insert(progress)
 
         #expect(
@@ -320,32 +335,37 @@ struct ProgressAggregationTests {
     }
 
     @MainActor
-    @Test func lessonConfirmationIncrementsStoredProgress() throws {
+    @Test func successfulReviewIncrementsStoredProgress() throws {
         let context = try makeContext()
-        ProgressService.recordLessonConfirmation(hanzi: "爱", in: context)
-        ProgressService.recordLessonConfirmation(hanzi: " 爱 ", in: context)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context)
+        ProgressService.recordReview(hanzi: " 爱 ", rating: .good, in: context)
         let stored = ProgressService.progress(for: "爱", in: context)
         #expect(stored.lessonConfirmations == 2)
         #expect(stored.dailyMissionCompletions == 0)
         #expect(stored.recallDayKeys.count == 1)
+        #expect(stored.fsrsCard.state != .new)
+        #expect(stored.introducedAt != nil)
     }
 
     @MainActor
-    @Test func incorrectRecallRemovesOneProgressCount() throws {
+    @Test func againReviewDoesNotCountAsConfirmation() throws {
         let context = try makeContext()
-        ProgressService.recordLessonConfirmation(hanzi: "爱", in: context)
-        ProgressService.recordLessonConfirmation(hanzi: "爱", in: context)
-        ProgressService.recordLessonMiss(hanzi: "爱", in: context)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context)
+        ProgressService.recordReview(hanzi: "爱", rating: .again, in: context)
         let stored = ProgressService.progress(for: "爱", in: context)
-        #expect(stored.lessonConfirmations == 1)
+        #expect(stored.lessonConfirmations == 2)
         #expect(stored.recallDayKeys.count == 1)
+        #expect(stored.successStreak == 0)
     }
 
     @MainActor
-    @Test func incorrectRecallDoesNotGoBelowZero() throws {
+    @Test func againOnFreshWordStartsLearningWithoutConfirmations() throws {
         let context = try makeContext()
-        ProgressService.recordLessonMiss(hanzi: "爱", in: context)
-        #expect(ProgressService.progress(for: "爱", in: context).lessonConfirmations == 0)
+        ProgressService.recordReview(hanzi: "爱", rating: .again, in: context)
+        let stored = ProgressService.progress(for: "爱", in: context)
+        #expect(stored.lessonConfirmations == 0)
+        #expect(stored.fsrsCard.state == .learning)
     }
 
     @MainActor
@@ -361,6 +381,8 @@ struct ProgressAggregationTests {
         let stored = ProgressService.progress(for: "爱", in: context)
         #expect(stored.dailyMissionCompletions == 3)
         #expect(stored.missionDayKeys.count == 2)
+        // Mission success counts as a Good FSRS review.
+        #expect(stored.fsrsCard.state != .new)
     }
 
     @MainActor
@@ -371,99 +393,285 @@ struct ProgressAggregationTests {
         #expect(stored.lastShownAt == shownAt)
         #expect(stored.lessonConfirmations == 0)
     }
+
+    @MainActor
+    @Test func seedingConvertsLegacyProgressIntoReviewState() throws {
+        let context = try makeContext()
+        let lastActivity = Date(timeIntervalSince1970: 1_700_000_000)
+        let legacy = ItemProgress(
+            normalizedHanzi: "爱",
+            lessonConfirmations: 8,
+            recallDaysJSON: DayKeyStore.encode(["2026-01-01", "2026-01-02", "2026-01-03"]),
+            lastActivityAt: lastActivity
+        )
+        context.insert(legacy)
+        try context.save()
+
+        ProgressService.seedFSRSIfNeeded(in: context, now: lastActivity)
+
+        #expect(legacy.schedulerVersion == ProgressService.currentSchedulerVersion)
+        #expect(legacy.fsrsCard.state == .review)
+        // 3 distinct days -> 2.3 * 2^2 = 9.2 days of stability.
+        #expect(abs(legacy.stability - 9.2) < 0.0001)
+        #expect(legacy.lastReviewAt == lastActivity)
+        #expect(legacy.dueAt != nil)
+        // Seeded words start with at most 1 star.
+        #expect(VocabStars.count(for: legacy, now: lastActivity) <= 1)
+
+        // Running again must not touch the seeded state.
+        legacy.stability = 9.2
+        ProgressService.seedFSRSIfNeeded(in: context, now: lastActivity.addingTimeInterval(86_400))
+        #expect(abs(legacy.stability - 9.2) < 0.0001)
+    }
+
+    @MainActor
+    @Test func seedingCapsStabilityForHeavilyPracticedWords() throws {
+        let context = try makeContext()
+        let manyDays = (1...12).map { String(format: "2026-01-%02d", $0) }
+        let legacy = ItemProgress(
+            normalizedHanzi: "爱",
+            lessonConfirmations: 40,
+            recallDaysJSON: DayKeyStore.encode(Set(manyDays)),
+            lastActivityAt: .now
+        )
+        context.insert(legacy)
+        ProgressService.seedFSRSIfNeeded(in: context)
+        #expect(legacy.stability == ProgressService.maxSeededStabilityDays)
+        #expect(VocabStars.count(for: legacy) <= 1)
+    }
+
+    @MainActor
+    @Test func seedingSkipsUntouchedRecordsButMarksThem() throws {
+        let context = try makeContext()
+        let untouched = ItemProgress(normalizedHanzi: "爱")
+        context.insert(untouched)
+        ProgressService.seedFSRSIfNeeded(in: context)
+        #expect(untouched.fsrsCard.state == .new)
+        #expect(untouched.schedulerVersion == ProgressService.currentSchedulerVersion)
+    }
+
+    @MainActor
+    @Test func hardAndAgainLowerStarsGradually() throws {
+        let context = try makeContext()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let progress = makeStarProgress("爱", stars: 2, now: start)
+        context.insert(progress)
+
+        let hardDay = start.addingTimeInterval(60 * FSRSScheduler.secondsPerDay)
+        ProgressService.recordReview(hanzi: "爱", rating: .hard, in: context, at: hardDay, calendar: calendar)
+        #expect(progress.recallScore == 42)
+        #expect(VocabStars.count(for: progress, now: hardDay) == 1)
+
+        let againDay = hardDay.addingTimeInterval(FSRSScheduler.secondsPerDay)
+        ProgressService.recordReview(hanzi: "爱", rating: .again, in: context, at: againDay, calendar: calendar)
+        #expect(progress.recallScore == 22)
+        #expect(VocabStars.count(for: progress, now: againDay) == 0)
+    }
+
+    @MainActor
+    @Test func onlyFirstAnswerOfDayMovesRecallScore() throws {
+        let context = try makeContext()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let day1 = Date(timeIntervalSince1970: 1_700_000_000)
+        ProgressService.recordReview(hanzi: "爱", rating: .again, in: context, at: day1, calendar: calendar)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context, at: day1.addingTimeInterval(600), calendar: calendar)
+        let stored = ProgressService.progress(for: "爱", in: context)
+        #expect(stored.recallScore == 0)
+
+        let day2 = day1.addingTimeInterval(FSRSScheduler.secondsPerDay)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context, at: day2, calendar: calendar)
+        let day3 = day2.addingTimeInterval(FSRSScheduler.secondsPerDay)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context, at: day3, calendar: calendar)
+        #expect(stored.recallScore == 24)
+        #expect(VocabStars.count(for: stored, now: day3) == 1)
+    }
+
+    @MainActor
+    @Test func earlyReviewEarnsReducedPoints() throws {
+        let context = try makeContext()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let progress = makeStarProgress("爱", stars: 2, now: start)
+        context.insert(progress)
+
+        let nextDay = start.addingTimeInterval(FSRSScheduler.secondsPerDay)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context, at: nextDay, calendar: calendar)
+        #expect(progress.recallScore == 51)
+    }
+
+    @Test func recallScoreIsCappedJustAboveThreeStars() {
+        #expect(VocabStars.applying(.easy, onTime: true, to: 80) == VocabStars.maxRecallScore)
+        let afterHard = VocabStars.applying(.hard, onTime: true, to: VocabStars.maxRecallScore)
+        #expect(VocabStars.stars(forScore: afterHard) == 3)
+        let afterAgain = VocabStars.applying(.again, onTime: true, to: VocabStars.maxRecallScore)
+        #expect(VocabStars.stars(forScore: afterAgain) == 2)
+        #expect(VocabStars.applying(.again, onTime: true, to: 5) == 0)
+    }
 }
 
 struct VocabStarsTests {
-    @Test func defaultProgressHasNoStars() {
+    @Test func newAndLearningCardsHaveNoStars() {
         #expect(
             VocabStars.count(
-                recallCount: 0,
-                recallDayCount: 0,
-                missionCount: 0,
-                missionDayCount: 0,
-                activitySpanDays: 0
+                state: .new,
+                stability: 0,
+                retrievability: 0,
+                reviewDayCount: 0,
+                successStreak: 0
+            ) == 0
+        )
+        // Even a stable memory shows no stars until it graduates to review.
+        #expect(
+            VocabStars.count(
+                state: .learning,
+                stability: 100,
+                retrievability: 1,
+                reviewDayCount: 10,
+                successStreak: 10
+            ) == 0
+        )
+        #expect(
+            VocabStars.count(
+                state: .relearning,
+                stability: 100,
+                retrievability: 1,
+                reviewDayCount: 10,
+                successStreak: 10
             ) == 0
         )
     }
 
-    @Test func oneStarNeedsFiveRecallsAcrossThreeDays() {
+    @Test func oneStarNeedsWeekLongStabilityAndTwoPracticeDays() {
         #expect(
             VocabStars.count(
-                recallCount: 5,
-                recallDayCount: 2,
-                missionCount: 0,
-                missionDayCount: 0,
-                activitySpanDays: 0
+                state: .review,
+                stability: 6.9,
+                retrievability: 1,
+                reviewDayCount: 5,
+                successStreak: 5
             ) == 0
         )
         #expect(
             VocabStars.count(
-                recallCount: 4,
-                recallDayCount: 3,
-                missionCount: 0,
-                missionDayCount: 0,
-                activitySpanDays: 0
+                state: .review,
+                stability: 7,
+                retrievability: 1,
+                reviewDayCount: 1,
+                successStreak: 1
             ) == 0
         )
         #expect(
             VocabStars.count(
-                recallCount: 5,
-                recallDayCount: 3,
-                missionCount: 0,
-                missionDayCount: 0,
-                activitySpanDays: 0
+                state: .review,
+                stability: 7,
+                retrievability: 1,
+                reviewDayCount: 2,
+                successStreak: 1
             ) == 1
         )
     }
 
-    @Test func twoStarsNeedMissionsOnTwoDaysAfterOneStar() {
+    @Test func twoStarsNeedMonthLongStabilityAndFourPracticeDays() {
         #expect(
             VocabStars.count(
-                recallCount: 5,
-                recallDayCount: 3,
-                missionCount: 2,
-                missionDayCount: 1,
-                activitySpanDays: 3
+                state: .review,
+                stability: 29.9,
+                retrievability: 1,
+                reviewDayCount: 4,
+                successStreak: 2
             ) == 1
         )
         #expect(
             VocabStars.count(
-                recallCount: 5,
-                recallDayCount: 3,
-                missionCount: 2,
-                missionDayCount: 2,
-                activitySpanDays: 3
-            ) == 2
+                state: .review,
+                stability: 30,
+                retrievability: 1,
+                reviewDayCount: 3,
+                successStreak: 2
+            ) == 1
         )
         #expect(
             VocabStars.count(
-                recallCount: 0,
-                recallDayCount: 0,
-                missionCount: 2,
-                missionDayCount: 2,
-                activitySpanDays: 3
-            ) == 0
+                state: .review,
+                stability: 30,
+                retrievability: 1,
+                reviewDayCount: 4,
+                successStreak: 2
+            ) == 2
         )
     }
 
-    @Test func threeStarsNeedLongerPracticeSpan() {
+    @Test func threeStarsNeedFourMonthStabilitySixDaysAndACleanStreak() {
         #expect(
             VocabStars.count(
-                recallCount: 10,
-                recallDayCount: 3,
-                missionCount: 5,
-                missionDayCount: 2,
-                activitySpanDays: 13
+                state: .review,
+                stability: 119,
+                retrievability: 1,
+                reviewDayCount: 6,
+                successStreak: 2
             ) == 2
         )
         #expect(
             VocabStars.count(
-                recallCount: 10,
-                recallDayCount: 3,
-                missionCount: 5,
-                missionDayCount: 2,
-                activitySpanDays: 14
+                state: .review,
+                stability: 120,
+                retrievability: 1,
+                reviewDayCount: 5,
+                successStreak: 2
+            ) == 2
+        )
+        // A recent lapse (streak below 2) blocks the third star.
+        #expect(
+            VocabStars.count(
+                state: .review,
+                stability: 120,
+                retrievability: 1,
+                reviewDayCount: 6,
+                successStreak: 1
+            ) == 2
+        )
+        #expect(
+            VocabStars.count(
+                state: .review,
+                stability: 120,
+                retrievability: 1,
+                reviewDayCount: 6,
+                successStreak: 2
             ) == 3
+        )
+    }
+
+    @Test func badlyOverdueWordsDropOneStar() {
+        #expect(
+            VocabStars.count(
+                state: .review,
+                stability: 120,
+                retrievability: 0.79,
+                reviewDayCount: 6,
+                successStreak: 2
+            ) == 2
+        )
+        #expect(
+            VocabStars.count(
+                state: .review,
+                stability: 10,
+                retrievability: 0.79,
+                reviewDayCount: 2,
+                successStreak: 2
+            ) == 0
+        )
+        #expect(
+            VocabStars.count(
+                state: .review,
+                stability: 10,
+                retrievability: 0.80,
+                reviewDayCount: 2,
+                successStreak: 2
+            ) == 1
         )
     }
 
@@ -479,59 +687,26 @@ struct VocabStarsTests {
             configurations: configuration
         )
         let context = ModelContext(container)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let day1 = Date(timeIntervalSince1970: 1_700_000_000)
-        let day2 = Date(timeIntervalSince1970: 1_700_086_400)
-        let day3 = Date(timeIntervalSince1970: 1_700_172_800)
-        for date in [day1, day2, day3] {
-            ProgressService.recordLessonConfirmation(hanzi: "爱", in: context, at: date, calendar: calendar)
-        }
-        ProgressService.recordLessonConfirmation(hanzi: "爱", in: context, at: day3, calendar: calendar)
-        ProgressService.recordLessonConfirmation(hanzi: "爱", in: context, at: day3, calendar: calendar)
-        let stored = ProgressService.progress(for: "爱", in: context)
-        #expect(VocabStars.count(for: stored, calendar: calendar) == 1)
-        #expect(VocabStars.needsMoreStars(for: stored))
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let stored = makeStarProgress("爱", stars: 1, now: now)
+        context.insert(stored)
+        #expect(VocabStars.count(for: stored, now: now) == 1)
+        #expect(VocabStars.needsMoreStars(for: stored, now: now))
         #expect(VocabStars.needsMoreStars(for: nil))
     }
 
-    @Test func remainingMissionPracticePrefersWordsCloserToTheNextStar() {
+    @Test func missionWeightFavorsFewerStarsAndWeakerRecall() {
         #expect(
-            VocabStars.remainingMissionPracticeToNextStar(
-                starCount: 1,
-                missionCount: 1,
-                missionDayCount: 1
-            ) == 1
+            VocabStars.missionPickWeight(starCount: 0, retrievability: 0.5) >
+            VocabStars.missionPickWeight(starCount: 1, retrievability: 0.5)
         )
         #expect(
-            VocabStars.remainingMissionPracticeToNextStar(
-                starCount: 1,
-                missionCount: 0,
-                missionDayCount: 0
-            ) == 2
+            VocabStars.missionPickWeight(starCount: 1, retrievability: 0.3) >
+            VocabStars.missionPickWeight(starCount: 1, retrievability: 0.9)
         )
         #expect(
-            VocabStars.remainingMissionPracticeToNextStar(
-                starCount: 2,
-                missionCount: 4,
-                missionDayCount: 2
-            ) == 1
-        )
-        #expect(
-            VocabStars.remainingMissionPracticeToNextStar(
-                starCount: 0,
-                missionCount: 0,
-                missionDayCount: 0
-            ) >
-            VocabStars.remainingMissionPracticeToNextStar(
-                starCount: 1,
-                missionCount: 0,
-                missionDayCount: 0
-            )
-        )
-        #expect(
-            VocabStars.missionPickWeight(remainingPractice: 1, starCount: 1) >
-            VocabStars.missionPickWeight(remainingPractice: 2, starCount: 1)
+            VocabStars.missionPickWeight(starCount: 3, retrievability: 0.1) ==
+            VocabStars.fullStarsMissionWeight
         )
     }
 }
@@ -544,7 +719,7 @@ struct CardPickerTests {
         lastShownAt: Date? = nil,
         hasFlashcard: Bool = true,
         starCount: Int = 0,
-        missionDays: Int = 0
+        retrievability: Double = 1.0
     ) -> CardPickCandidate {
         CardPickCandidate(
             key: key,
@@ -553,158 +728,34 @@ struct CardPickerTests {
             lastShownAt: lastShownAt,
             hasFlashcard: hasFlashcard,
             starCount: starCount,
-            missionDayCount: missionDays
+            retrievability: retrievability
         )
     }
 
-    @Test func neverRepeatsLastCardWhenAnotherExists() {
-        let candidates = [candidate("爱"), candidate("了")]
-        var rng = SystemRandomNumberGenerator()
-        for _ in 0..<80 {
-            let picked = CardPicker.pickCandidate(
-                from: candidates,
-                lastKey: "爱",
-                rng: &rng
-            )
-            #expect(picked?.key == "了")
-        }
-    }
-
-    @Test func skipsCooldownUnlessEveryCardIsCoolingDown() {
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
-        let cooling = now.addingTimeInterval(-60)
-        let candidates = [
-            candidate("爱", lastShownAt: cooling),
-            candidate("了")
-        ]
-        var rng = SystemRandomNumberGenerator()
-        for _ in 0..<80 {
-            let picked = CardPicker.pickCandidate(
-                from: candidates,
-                now: now,
-                rng: &rng
-            )
-            #expect(picked?.key == "了")
-        }
-
-        let allCooling = [
-            candidate("爱", lastShownAt: cooling),
-            candidate("了", lastShownAt: cooling)
-        ]
-        let fallback = CardPicker.pickCandidate(
-            from: allCooling,
-            lastKey: "爱",
-            now: now,
-            rng: &rng
-        )
-        #expect(fallback?.key == "了")
-    }
-
-    @Test func sessionCardsWaitUntilTheBagIsExhausted() {
-        let candidates = [candidate("爱"), candidate("了"), candidate("把")]
-        var rng = SystemRandomNumberGenerator()
-        for _ in 0..<80 {
-            let picked = CardPicker.pickCandidate(
-                from: candidates,
-                sessionKeys: ["爱", "了"],
-                rng: &rng
-            )
-            #expect(picked?.key == "把")
-        }
-
-        let wrapped = CardPicker.pickCandidate(
-            from: candidates,
-            sessionKeys: ["爱", "了", "把"],
-            lastKey: "把",
-            rng: &rng
-        )
-        #expect(wrapped?.key == "爱" || wrapped?.key == "了")
-    }
-
-    @Test func masteredCardsAreAMinorityOfPicks() {
+    @Test func masteredCardsAreAMinorityOfGrammarMissionPicks() {
         let candidates = [
             candidate("新", lessons: 1),
             candidate("习", lessons: 2),
-            candidate("爱", lessons: 10, missions: 2),
-            candidate("了", lessons: 10, missions: 2)
+            candidate("爱", lessons: 10, starCount: 3),
+            candidate("了", lessons: 10, starCount: 3)
         ]
         var rng = SystemRandomNumberGenerator()
         var mastered = 0
         let samples = 400
         for _ in 0..<samples {
-            let picked = CardPicker.pickCandidate(from: candidates, rng: &rng)
+            let picked = CardPicker.pickMissionCandidate(
+                from: candidates,
+                source: .discoverHSK,
+                isVocabulary: false,
+                lastKeys: [],
+                rng: &rng
+            )
             if picked?.status == .mastered {
                 mastered += 1
             }
         }
         #expect(mastered > 0)
         #expect(mastered < samples / 3)
-    }
-
-    @Test func fewerConfirmationsOutweighMany() {
-        let candidates = [
-            candidate("新", lessons: 0),
-            candidate("熟", lessons: 9)
-        ]
-        var rng = SystemRandomNumberGenerator()
-        var freshCount = 0
-        let samples = 300
-        for _ in 0..<samples {
-            if CardPicker.pickCandidate(from: candidates, rng: &rng)?.key == "新" {
-                freshCount += 1
-            }
-        }
-        #expect(freshCount > samples / 2)
-    }
-
-    @MainActor
-    @Test func pickUsesFlashcardProgressRecords() throws {
-        let configuration = ModelConfiguration(
-            UUID().uuidString,
-            schema: Schema([Flashcard.self, ItemProgress.self]),
-            isStoredInMemoryOnly: true
-        )
-        let container = try ModelContainer(
-            for: Schema([Flashcard.self, ItemProgress.self]),
-            configurations: configuration
-        )
-        let context = ModelContext(container)
-        let fresh = Flashcard(hanzi: "新", pinyin: "xīn", english: "new")
-        let cooling = Flashcard(hanzi: "了", pinyin: "le", english: "completed")
-        let coolingProgress = ItemProgress(
-            normalizedHanzi: "了",
-            lastShownAt: .now
-        )
-        context.insert(fresh)
-        context.insert(cooling)
-        context.insert(coolingProgress)
-
-        var rng = SystemRandomNumberGenerator()
-        for _ in 0..<40 {
-            let picked = CardPicker.pick(
-                from: [fresh, cooling],
-                progress: [coolingProgress],
-                rng: &rng
-            )
-            #expect(picked?.hanzi == "新")
-        }
-    }
-
-    @Test func newCatalogItemsArePreferredOverSavedCards() {
-        let candidates = [
-            candidate("新", hasFlashcard: false),
-            candidate("习", hasFlashcard: false),
-            candidate("爱", lessons: 2, hasFlashcard: true)
-        ]
-        var rng = SystemRandomNumberGenerator()
-        var newCount = 0
-        let samples = 300
-        for _ in 0..<samples {
-            if CardPicker.pickCandidate(from: candidates, rng: &rng)?.key != "爱" {
-                newCount += 1
-            }
-        }
-        #expect(newCount > samples * 2 / 3)
     }
 
     @MainActor
@@ -818,13 +869,13 @@ struct CardPickerTests {
         #expect(vocab < samples)
     }
 
-    @Test func missionVocabPrefersWordsClosestToTheNextStar() {
+    @Test func missionVocabPrefersWordsWithWeakerRecall() {
         let candidates = [
-            candidate("爱", missions: 1, hasFlashcard: true, starCount: 1, missionDays: 1),
-            candidate("了", missions: 0, hasFlashcard: true, starCount: 1, missionDays: 0)
+            candidate("爱", hasFlashcard: true, starCount: 1, retrievability: 0.4),
+            candidate("了", hasFlashcard: true, starCount: 1, retrievability: 0.95)
         ]
         var rng = SystemRandomNumberGenerator()
-        var closer = 0
+        var weaker = 0
         let samples = 300
         for _ in 0..<samples {
             let picked = CardPicker.pickMissionCandidate(
@@ -835,11 +886,11 @@ struct CardPickerTests {
                 rng: &rng
             )
             if picked?.key == "爱" {
-                closer += 1
+                weaker += 1
             }
         }
-        #expect(closer > samples / 2)
-        #expect(closer < samples)
+        #expect(weaker > samples / 2)
+        #expect(weaker < samples)
     }
 
     @Test func practiceDeckMissionsStayOnSavedWordsAndFavorUnfinishedStars() {
@@ -1011,33 +1062,6 @@ struct FlashcardStudyLexiconTests {
         #expect(groups.contains { $0.word.hanzi.contains("警") })
     }
 
-    @Test func trailingPeriodStaysAttachedToPreviousWord() {
-        let words = [
-            MissionWord(hanzi: "他", pinyin: "tā", english: "he"),
-            MissionWord(hanzi: "是", pinyin: "shì", english: "is"),
-            MissionWord(hanzi: "警察", pinyin: "jǐngchá", english: "police"),
-            MissionWord(hanzi: "。", pinyin: "", english: "")
-        ]
-        let items = ChineseSentenceLayout.items(from: words)
-        #expect(items.map(\.displayHanzi) == ["他", "是", "警察。"])
-        #expect(items.last?.word.hanzi == "警察")
-    }
-
-    @Test func groupedSentenceAttachesLeftoverPeriodForWrapping() {
-        let tokens = [
-            FlashcardSentenceToken(hanzi: "他", pinyin: "tā"),
-            FlashcardSentenceToken(hanzi: "是", pinyin: "shì"),
-            FlashcardSentenceToken(hanzi: "警", pinyin: "jǐng"),
-            FlashcardSentenceToken(hanzi: "察", pinyin: "chá"),
-            FlashcardSentenceToken(hanzi: "。", pinyin: "")
-        ]
-        let words = ExampleSentenceWords.grouped(tokens: tokens).map(\.word)
-        let items = ChineseSentenceLayout.items(from: words)
-        #expect(items.map(\.displayHanzi).joined() == "他是警察。")
-        #expect(!items.contains { $0.displayHanzi == "。" })
-        #expect(items.last?.displayHanzi.hasSuffix("。") == true)
-    }
-
     @MainActor
     @Test func applyingLexiconStoresBreakdownAndFiveSentences() {
         let sentences = (1...5).map { index in
@@ -1193,20 +1217,8 @@ struct VocabularyListSorterTests {
         let none = Flashcard(hanzi: "爱", pinyin: "ài", english: "love")
         let one = Flashcard(hanzi: "把", pinyin: "bǎ", english: "ba")
         let three = Flashcard(hanzi: "了", pinyin: "le", english: "le")
-        let oneProgress = ItemProgress(
-            normalizedHanzi: "把",
-            lessonConfirmations: 5,
-            recallDaysJSON: DayKeyStore.encode(["2026-01-01", "2026-01-02", "2026-01-03"])
-        )
-        let threeProgress = ItemProgress(
-            normalizedHanzi: "了",
-            lessonConfirmations: 10,
-            dailyMissionCompletions: 5,
-            recallDaysJSON: DayKeyStore.encode(["2026-01-01", "2026-01-02", "2026-01-03"]),
-            missionDaysJSON: DayKeyStore.encode(["2026-01-04", "2026-01-05"]),
-            firstActivityAt: Date(timeIntervalSince1970: 0),
-            lastActivityAt: Date(timeIntervalSince1970: 14 * 24 * 60 * 60)
-        )
+        let oneProgress = makeStarProgress("把", stars: 1)
+        let threeProgress = makeStarProgress("了", stars: 3)
 
         let sections = VocabularyListSorter.sections(
             cards: [none, one, three],
@@ -1224,11 +1236,7 @@ struct VocabularyListSorterTests {
     @Test func masteryAscendingPutsNoStarsFirst() {
         let none = Flashcard(hanzi: "爱", pinyin: "ài", english: "love")
         let one = Flashcard(hanzi: "把", pinyin: "bǎ", english: "ba")
-        let oneProgress = ItemProgress(
-            normalizedHanzi: "把",
-            lessonConfirmations: 5,
-            recallDaysJSON: DayKeyStore.encode(["2026-01-01", "2026-01-02", "2026-01-03"])
-        )
+        let oneProgress = makeStarProgress("把", stars: 1)
         let sections = VocabularyListSorter.sections(
             cards: [one, none],
             mode: .mastery,
@@ -1372,9 +1380,12 @@ struct ContributionGridLayoutTests {
 
     @MainActor
     @Test func lessonAndMissionIncreaseTodaysActivity() throws {
-        let context = try makeContext()
-        ProgressService.recordLessonConfirmation(hanzi: "爱", in: context)
-        ProgressService.recordLessonConfirmation(hanzi: "爱", in: context)
+        let schema = Schema([Flashcard.self, ItemProgress.self, DailyActivity.self])
+        let configuration = ModelConfiguration(UUID().uuidString, schema: schema, isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: schema, configurations: configuration)
+        let context = ModelContext(container)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context)
+        ProgressService.recordReview(hanzi: "爱", rating: .good, in: context)
         ProgressService.recordMissionCompletion(hanzi: "爱", in: context)
 
         let activities = try context.fetch(FetchDescriptor<DailyActivity>())
@@ -1448,5 +1459,47 @@ struct StreakCalendarTests {
             day(2026, 9, 28): 9
         ]
         #expect(StreakCalendar.peak(in: days, dayCounts: counts, through: today, calendar: calendar) == 2)
+    }
+}
+
+struct UnlockReblockScheduleTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }
+
+    @Test func exactMinuteStaysOnThatMinute() {
+        let unlock = date(hour: 14, minute: 32, second: 0)
+        let reblock = UnlockReblockSchedule.reblockAt(unlockUntil: unlock, calendar: calendar)
+        #expect(calendar.component(.hour, from: reblock) == 14)
+        #expect(calendar.component(.minute, from: reblock) == 32)
+        #expect(calendar.component(.second, from: reblock) == 0)
+    }
+
+    @Test func leftoverSecondsRoundUpToTheNextMinute() {
+        let unlock = date(hour: 14, minute: 32, second: 20)
+        let reblock = UnlockReblockSchedule.reblockAt(unlockUntil: unlock, calendar: calendar)
+        #expect(calendar.component(.hour, from: reblock) == 14)
+        #expect(calendar.component(.minute, from: reblock) == 33)
+        #expect(calendar.component(.second, from: reblock) == 0)
+    }
+
+    @Test func monitoringWindowEndsAfterUnlockAndLastsAtLeast15Minutes() {
+        let now = date(hour: 14, minute: 32, second: 20)
+        let unlock = now.addingTimeInterval(5 * 60)
+        let window = UnlockReblockSchedule.monitoringWindow(
+            unlockUntil: unlock,
+            now: now,
+            calendar: calendar
+        )
+        #expect(window.end.hour == 14)
+        #expect(window.end.minute == 38)
+        #expect(window.start.hour == 14)
+        #expect(window.start.minute == 23)
+    }
+
+    private func date(hour: Int, minute: Int, second: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 10, day: 3, hour: hour, minute: minute, second: second))!
     }
 }

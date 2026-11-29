@@ -188,6 +188,7 @@ struct ManageCardsView: View {
 struct AddCardView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query private var savedCards: [Flashcard]
 
     let kind: FlashcardKind
     var card: Flashcard?
@@ -195,7 +196,15 @@ struct AddCardView: View {
     @State private var hanzi: String
     @State private var pinyin: String
     @State private var english: String
+    @State private var autoPinyin: String
     @State private var isSaving = false
+    @State private var savedHanzi: String?
+    @State private var confirmationTask: Task<Void, Never>?
+    @State private var chineseFocusRequest = 0
+    @State private var englishFocusRequest = 0
+    /// Tallest keyboard seen, so the suggestion bar can show and hide without moving Save.
+    @State private var reservedKeyboardHeight: CGFloat = 0
+    @State private var keyboardPadding: CGFloat = 0
 
     init(kind: FlashcardKind, card: Flashcard? = nil) {
         self.kind = kind
@@ -203,6 +212,7 @@ struct AddCardView: View {
         _hanzi = State(initialValue: card?.hanzi ?? "")
         _pinyin = State(initialValue: card?.pinyin ?? "")
         _english = State(initialValue: card?.displayEnglish ?? "")
+        _autoPinyin = State(initialValue: card.map { PinyinLookup.pinyin(for: $0.hanzi) } ?? "")
     }
 
     private var isEditing: Bool { card != nil }
@@ -216,7 +226,10 @@ struct AddCardView: View {
                             placeholder: kind == .grammar
                                 ? "Pattern (e.g. 来不及)"
                                 : "Characters (e.g. 你好)",
-                            text: $hanzi
+                            text: $hanzi,
+                            focusOnAppear: !isEditing,
+                            focusRequest: chineseFocusRequest,
+                            onSubmit: { englishFocusRequest += 1 }
                         )
                         .frame(height: 24)
 
@@ -228,12 +241,21 @@ struct AddCardView: View {
                     }
                 }
 
+                if !isSaving, let duplicate = duplicateCard {
+                    duplicateNotice(duplicate)
+                }
+
                 AppLabeledBlock(title: "Meaning") {
                     EnglishTextField(
                         placeholder: kind == .grammar
                             ? "English (e.g. there's not enough time)"
                             : "English (e.g. hello)",
-                        text: $english
+                        text: $english,
+                        focusRequest: englishFocusRequest,
+                        onSubmit: {
+                            guard isValid, !isSaving else { return }
+                            save()
+                        }
                     )
                     .frame(height: 24)
                 }
@@ -242,7 +264,21 @@ struct AddCardView: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            saveButton
+                .padding(.bottom, keyboardPadding)
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .appScreenBackground()
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { notification in
+            trackKeyboard(notification)
+        }
+        .onChange(of: hanzi) { _, newValue in
+            fillPinyin(for: newValue)
+            if !newValue.isEmpty {
+                savedHanzi = nil
+            }
+        }
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -254,13 +290,34 @@ struct AddCardView: View {
                 }
                 .accessibilityLabel("Cancel")
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(isSaving ? "Saving..." : "Save") {
-                    Task { await save() }
-                }
-                .disabled(!isValid || isSaving)
-            }
         }
+    }
+
+    private var saveButton: some View {
+        Button {
+            save()
+        } label: {
+            HStack(spacing: 6) {
+                if savedHanzi != nil {
+                    Image(systemName: "checkmark")
+                    Text("Saved")
+                } else {
+                    Text("Save")
+                }
+            }
+            .font(.body.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 22)
+            .padding(.vertical, 6)
+            .contentTransition(.opacity)
+            .animation(.snappy, value: savedHanzi)
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .disabled((!isValid || isSaving) && savedHanzi == nil)
+        .allowsHitTesting(isValid && !isSaving)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
     }
 
     private var navigationTitle: String {
@@ -272,11 +329,47 @@ struct AddCardView: View {
 
     private var isValid: Bool {
         !hanzi.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !english.trimmingCharacters(in: .whitespaces).isEmpty
+        !english.trimmingCharacters(in: .whitespaces).isEmpty &&
+        duplicateCard == nil
     }
 
-    @MainActor
-    private func save() async {
+    private var duplicateCard: Flashcard? {
+        let keys = Set(HanziNormalizer.lookupKeys(for: hanzi))
+        guard !keys.isEmpty else { return nil }
+        return savedCards.first { saved in
+            saved.persistentModelID != card?.persistentModelID
+                && HanziNormalizer.lookupKeys(for: saved.hanzi).contains { keys.contains($0) }
+        }
+    }
+
+    private func duplicateNotice(_ duplicate: Flashcard) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Already in your \(duplicate.cardKind == .grammar ? "grammar" : "vocabulary")")
+                    .font(.subheadline.weight(.semibold))
+                Text([duplicate.hanzi, duplicate.pinyin, duplicate.displayEnglish]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " · "))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Only overwrites pinyin the user hasn't typed themselves.
+    private func fillPinyin(for newHanzi: String) {
+        let suggestion = PinyinLookup.pinyin(for: newHanzi)
+        if pinyin.trimmingCharacters(in: .whitespaces).isEmpty || pinyin == autoPinyin {
+            pinyin = suggestion
+        }
+        autoPinyin = suggestion
+    }
+
+    private func save() {
         guard !isSaving else { return }
         isSaving = true
 
@@ -294,11 +387,11 @@ struct AddCardView: View {
             card.hanzi = trimmedHanzi
             card.pinyin = trimmedPinyin
             card.english = trimmedEnglish
-            if coreChanged {
-                await generateDetails(for: card)
-            }
             try? context.save()
             dismiss()
+            if coreChanged {
+                FlashcardDetailsPrefetcher.shared.prefetch(card, in: context, regenerate: true)
+            }
             return
         }
 
@@ -309,28 +402,50 @@ struct AddCardView: View {
             kind: kind
         )
         context.insert(card)
-        AppHaptics.addedItem()
-        await generateDetails(for: card)
         try? context.save()
-        dismiss()
+        AppHaptics.addedItem()
+        FlashcardDetailsPrefetcher.shared.prefetch(card, in: context)
+
+        hanzi = ""
+        pinyin = ""
+        english = ""
+        autoPinyin = ""
+        isSaving = false
+        chineseFocusRequest += 1
+        showSavedConfirmation(for: trimmedHanzi)
     }
 
-    @MainActor
-    private func generateDetails(for card: Flashcard) async {
-        do {
-            let details = try await OpenAIFlashcardDetailsService.shared.generateAll(
-                hanzi: card.hanzi,
-                pinyin: card.pinyin,
-                english: card.english
-            )
-            card.exampleChinese = details.sentence.chinese
-            card.exampleEnglish = details.sentence.english
-            card.memoryHintChinese = details.memoryHint.chinese
-            card.memoryHintEnglish = details.memoryHint.english
-            card.memoryHint = nil
-            card.detailsGeneratedAt = .now
-        } catch {
-            // The sheet can retry later once the API key/network is available.
+    private func trackKeyboard(_ notification: Notification) {
+        let lift = keyboardLift(from: notification)
+        let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        let nextReserved = max(reservedKeyboardHeight, lift)
+        let padding = lift > 0 ? nextReserved : 0
+        guard padding != keyboardPadding || nextReserved != reservedKeyboardHeight else { return }
+        withAnimation(.easeInOut(duration: duration)) {
+            reservedKeyboardHeight = nextReserved
+            keyboardPadding = padding
+        }
+    }
+
+    /// How far the keyboard extends above the home indicator.
+    private func keyboardLift(from notification: Notification) -> CGFloat {
+        guard let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return 0 }
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow }
+        guard let window else { return 0 }
+        let overlap = window.bounds.intersection(frame).height
+        return max(0, overlap - window.safeAreaInsets.bottom)
+    }
+
+    private func showSavedConfirmation(for hanzi: String) {
+        confirmationTask?.cancel()
+        savedHanzi = hanzi
+        confirmationTask = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            savedHanzi = nil
         }
     }
 }
@@ -338,14 +453,20 @@ struct AddCardView: View {
 private struct ChinesePreferredTextField: UIViewRepresentable {
     let placeholder: String
     @Binding var text: String
+    var focusOnAppear = false
+    /// Increment to move focus back to this field.
+    var focusRequest = 0
+    var onSubmit: () -> Void = {}
 
     func makeUIView(context: Context) -> PreferredLanguageTextField {
         let textField = PreferredLanguageTextField()
+        textField.focusOnAppear = focusOnAppear
         textField.preferredLanguagePrefixes = ["zh-Hans", "zh-Hant", "zh"]
         textField.placeholder = placeholder
         textField.autocapitalizationType = .none
         textField.autocorrectionType = .no
         textField.borderStyle = .none
+        textField.returnKeyType = .next
         textField.delegate = context.coordinator
         textField.addTarget(context.coordinator, action: #selector(Coordinator.didChangeText(_:)), for: .editingChanged)
         return textField
@@ -356,21 +477,39 @@ private struct ChinesePreferredTextField: UIViewRepresentable {
             uiView.text = text
         }
         uiView.placeholder = placeholder
+        context.coordinator.onSubmit = onSubmit
+        if context.coordinator.lastFocusRequest != focusRequest {
+            context.coordinator.lastFocusRequest = focusRequest
+            // Switching first responder inside a SwiftUI update makes the keyboard inset jump.
+            DispatchQueue.main.async {
+                uiView.becomeFirstResponder()
+            }
+        }
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text)
+        let coordinator = Coordinator(text: $text, onSubmit: onSubmit)
+        coordinator.lastFocusRequest = focusRequest
+        return coordinator
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         @Binding private var text: String
+        var lastFocusRequest = 0
+        var onSubmit: () -> Void
 
-        init(text: Binding<String>) {
+        init(text: Binding<String>, onSubmit: @escaping () -> Void) {
             _text = text
+            self.onSubmit = onSubmit
         }
 
         @objc func didChangeText(_ sender: UITextField) {
             text = sender.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            onSubmit()
+            return false
         }
     }
 }
@@ -381,7 +520,6 @@ private struct EnglishLowercaseTextField: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PreferredLanguageTextField {
         let textField = PreferredLanguageTextField()
-        textField.preferredLanguagePrefixes = ["en"]
         textField.placeholder = placeholder
         textField.autocapitalizationType = .none
         textField.autocorrectionType = .no
@@ -418,14 +556,19 @@ private struct EnglishLowercaseTextField: UIViewRepresentable {
 private struct EnglishTextField: UIViewRepresentable {
     let placeholder: String
     @Binding var text: String
+    /// Increment to move focus to this field.
+    var focusRequest = 0
+    var onSubmit: () -> Void = {}
 
     func makeUIView(context: Context) -> PreferredLanguageTextField {
         let textField = PreferredLanguageTextField()
         textField.preferredLanguagePrefixes = ["en"]
         textField.placeholder = placeholder
         textField.autocapitalizationType = .sentences
-        textField.autocorrectionType = .default
+        textField.autocorrectionType = .yes
+        textField.inputAssistantItem.allowsHidingShortcuts = false
         textField.borderStyle = .none
+        textField.returnKeyType = .done
         textField.delegate = context.coordinator
         textField.addTarget(context.coordinator, action: #selector(Coordinator.didChangeText(_:)), for: .editingChanged)
         return textField
@@ -436,27 +579,54 @@ private struct EnglishTextField: UIViewRepresentable {
             uiView.text = text
         }
         uiView.placeholder = placeholder
+        context.coordinator.onSubmit = onSubmit
+        if context.coordinator.lastFocusRequest != focusRequest {
+            context.coordinator.lastFocusRequest = focusRequest
+            DispatchQueue.main.async {
+                uiView.becomeFirstResponder()
+            }
+        }
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text)
+        let coordinator = Coordinator(text: $text, onSubmit: onSubmit)
+        coordinator.lastFocusRequest = focusRequest
+        return coordinator
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         @Binding private var text: String
+        var lastFocusRequest = 0
+        var onSubmit: () -> Void
 
-        init(text: Binding<String>) {
+        init(text: Binding<String>, onSubmit: @escaping () -> Void) {
             _text = text
+            self.onSubmit = onSubmit
         }
 
         @objc func didChangeText(_ sender: UITextField) {
             text = sender.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            onSubmit()
+            return false
         }
     }
 }
 
 private final class PreferredLanguageTextField: UITextField {
     var preferredLanguagePrefixes: [String] = []
+    var focusOnAppear = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard focusOnAppear, window != nil else { return }
+        focusOnAppear = false
+        DispatchQueue.main.async { [weak self] in
+            self?.becomeFirstResponder()
+        }
+    }
 
     override var textInputMode: UITextInputMode? {
         guard !preferredLanguagePrefixes.isEmpty else {

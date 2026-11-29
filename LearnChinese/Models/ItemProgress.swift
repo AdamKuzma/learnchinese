@@ -17,6 +17,26 @@ final class ItemProgress {
     var firstActivityAt: Date?
     var lastActivityAt: Date?
 
+    // FSRS scheduling state. Defaults keep SwiftData's lightweight migration happy.
+    var fsrsStateRaw: String = FSRSState.new.rawValue
+    var stability: Double = 0
+    var difficulty: Double = 0
+    var learningStep: Int = 0
+    var dueAt: Date?
+    var lastReviewAt: Date?
+    var reps: Int = 0
+    var lapses: Int = 0
+    var successStreak: Int = 0
+    /// First time the word entered the FSRS queue; used for the daily new-card cap.
+    var introducedAt: Date?
+    /// Bumped once legacy progress has been seeded into FSRS.
+    var schedulerVersion: Int = 0
+    /// Star progress, 0...VocabStars.maxRecallScore. -1 until the first review
+    /// after recall scoring was introduced.
+    var recallScore: Double = -1
+    /// Day key of the review that last moved `recallScore`.
+    var recallScoreDay: String = ""
+
     init(
         normalizedHanzi: String,
         lessonConfirmations: Int = 0,
@@ -45,6 +65,38 @@ final class ItemProgress {
     var missionDayKeys: Set<String> {
         get { DayKeyStore.decode(missionDaysJSON) }
         set { missionDaysJSON = DayKeyStore.encode(newValue) }
+    }
+
+    /// Distinct days this word was successfully practiced (lessons or missions).
+    var reviewDayCount: Int {
+        recallDayKeys.union(missionDayKeys).count
+    }
+
+    var fsrsCard: FSRSCard {
+        get {
+            FSRSCard(
+                state: FSRSState(rawValue: fsrsStateRaw) ?? .new,
+                step: learningStep,
+                stability: stability > 0 ? stability : nil,
+                difficulty: difficulty > 0 ? difficulty : nil,
+                due: dueAt,
+                lastReview: lastReviewAt,
+                reps: reps,
+                lapses: lapses,
+                successStreak: successStreak
+            )
+        }
+        set {
+            fsrsStateRaw = newValue.state.rawValue
+            learningStep = newValue.step
+            stability = newValue.stability ?? 0
+            difficulty = newValue.difficulty ?? 0
+            dueAt = newValue.due
+            lastReviewAt = newValue.lastReview
+            reps = newValue.reps
+            lapses = newValue.lapses
+            successStreak = newValue.successStreak
+        }
     }
 }
 
