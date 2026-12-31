@@ -1,0 +1,55 @@
+{
+  "id": "village",
+  "title": { "zh": "青瓦路", "en": "Qingwa Road" },
+  "image": "vg_scene_village",
+  "size": [640, 360],
+  "characterScale": 1.0,
+  "walk": [
+    [4, 148, 632, 66],
+    [162, 214, 316, 18],
+    [300, 232, 30, 128],
+    [72, 128, 26, 22],
+    [214, 131, 24, 19],
+    [350, 123, 26, 27],
+    [493, 125, 26, 25]
+  ],
+  "block": [
+    [157, 148, 16, 9],
+    [10, 204, 16, 10],
+    [612, 204, 16, 10]
+  ],
+  "spawns": {
+    "start": { "x": 76, "y": 192, "facing": "right" },
+    "fromApartmentA": { "x": 85, "y": 156, "facing": "down" },
+    "fromOffice": { "x": 226, "y": 156, "facing": "down" },
+    "fromShop": { "x": 363, "y": 156, "facing": "down" },
+    "fromApartmentB": { "x": 506, "y": 156, "facing": "down" },
+    "fromGarden": { "x": 315, "y": 332, "facing": "up" }
+  },
+  "exits": [
+    { "rect": [74, 130, 22, 6], "to": "apartmentA", "spawn": "door", "label": "公寓A", "labelAt": [85, 84] },
+    { "rect": [216, 134, 20, 5], "to": "office", "spawn": "door", "label": "中介", "labelAt": [226, 76] },
+    { "rect": [352, 126, 22, 5], "to": "shop", "spawn": "door", "label": "家具店", "labelAt": [363, 80] },
+    { "rect": [495, 128, 22, 5], "to": "apartmentB", "spawn": "door", "label": "公寓B", "labelAt": [506, 80] },
+    { "rect": [300, 350, 30, 10], "to": "garden", "spawn": "gate", "label": "社区花园", "labelAt": [315, 236] }
+  ],
+  "npcs": [
+    { "slot": "liu.street", "npc": "liu", "x": 452, "y": 204 },
+    { "slot": "kid.street", "npc": "kid", "x": 135, "y": 198 },
+    { "slot": "lin.street", "npc": "lin", "x": 548, "y": 172 }
+  ],
+  "spots": [
+    { "id": "adBoard", "rect": [354, 196, 54, 48], "reach": 22 }
+  ],
+  "zones": [],
+  "occluders": [
+    { "rect": [262, 238, 104, 48], "baseY": 328 },
+    { "rect": [266, 286, 26, 44], "baseY": 328 },
+    { "rect": [336, 286, 30, 44], "baseY": 328 },
+    { "rect": [353, 195, 56, 50], "baseY": 246, "keyEdges": "tlr" },
+    { "rect": [409, 153, 36, 96], "baseY": 248, "keyEdges": "tlr" },
+    { "rect": [188, 214, 48, 20], "baseY": 276, "keyEdges": "t" },
+    { "rect": [6, 152, 36, 74], "baseY": 224, "keyEdges": "tlr" },
+    { "rect": [594, 152, 36, 72], "baseY": 224, "keyEdges": "tlr" }
+  ]
+}

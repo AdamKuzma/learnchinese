@@ -1,0 +1,89 @@
+{
+  "id": "apartmentB",
+  "title": { "zh": "公寓B · 青瓦路4号", "en": "Apartment B · 4 Qingwa Road" },
+  "image": "vg_scene_apartment_b",
+  "size": [576, 432],
+  "characterScale": 1.4,
+  "walk": [
+    [48, 150, 332, 140],
+    [380, 170, 22, 60],
+    [380, 228, 92, 56],
+    [183, 288, 197, 84],
+    [246, 368, 60, 34],
+    [398, 106, 34, 86],
+    [484, 228, 60, 26],
+    [468, 232, 18, 22],
+    [108, 288, 28, 32],
+    [392, 324, 82, 46],
+    [376, 330, 18, 36]
+  ],
+  "block": [
+    [177, 150, 13, 46],
+    [240, 150, 88, 21],
+    [231, 214, 107, 78]
+  ],
+  "spawns": {
+    "door": { "x": 276, "y": 376, "facing": "up" }
+  },
+  "exits": [
+    { "rect": [246, 392, 60, 10], "to": "village", "spawn": "fromApartmentB", "label": "出口", "labelAt": [276, 388] }
+  ],
+  "npcs": [
+    { "slot": "lin.host", "npc": "lin", "x": 206, "y": 198 },
+    { "slot": "lin.visit", "npc": "lin", "x": 300, "y": 340 },
+    { "slot": "liu.repairB", "npc": "liu", "x": 215, "y": 160 }
+  ],
+  "spots": [
+    { "id": "fridge", "word": "冰箱", "rect": [48, 79, 32, 68] },
+    { "id": "microwave", "word": "微波炉", "rect": [84, 92, 28, 22], "stand": [82, 150, 34, 14] },
+    { "id": "ac", "word": "空调", "rect": [255, 80, 60, 22], "stand": [196, 150, 42, 30] },
+    { "id": "tv", "word": "电视", "rect": [252, 113, 64, 56] },
+    { "id": "table", "word": "餐桌", "rect": [245, 222, 78, 45] },
+    { "id": "chair", "word": "椅子", "rect": [262, 258, 22, 34] },
+    { "id": "bed", "word": "床", "rect": [432, 89, 99, 97] },
+    { "id": "washer", "word": "洗衣机", "rect": [94, 320, 34, 48] },
+    { "id": "heater", "word": "热水器", "rect": [36, 315, 20, 45], "stand": [108, 288, 28, 12] },
+    { "id": "rules", "rect": [333, 97, 24, 27], "stand": [330, 150, 40, 26] }
+  ],
+  "zones": [
+    { "id": "bedroom", "word": "卧室", "rects": [[394, 100, 150, 92]] },
+    { "id": "balcony", "word": "阳台", "rects": [[478, 205, 70, 85]] },
+    { "id": "bathroom", "word": "卫生间", "rects": [[34, 290, 104, 80]] },
+    { "id": "study", "word": "书房", "rects": [[386, 320, 92, 52]] },
+    { "id": "kitchen", "word": "厨房", "rects": [[48, 150, 128, 46]] },
+    { "id": "hallway", "word": "走廊", "rects": [[175, 292, 205, 110]] },
+    { "id": "living", "word": "客厅", "rects": [[190, 150, 190, 142], [48, 196, 142, 94], [380, 170, 92, 114]] }
+  ],
+  "occluders": [],
+  "home": {
+    "image": "vg_scene_apartment_b_home",
+    "block": [
+      [177, 150, 13, 46],
+      [240, 150, 88, 21],
+      [231, 214, 107, 78],
+      [50, 238, 98, 40],
+      [394, 104, 46, 50],
+      [400, 322, 64, 42]
+    ],
+    "spots": [
+      { "id": "fridge", "word": "冰箱", "rect": [48, 79, 32, 68] },
+      { "id": "microwave", "word": "微波炉", "rect": [84, 92, 28, 22], "stand": [82, 150, 34, 14] },
+      { "id": "ac", "word": "空调", "rect": [255, 80, 60, 22], "stand": [196, 150, 42, 30] },
+      { "id": "tv", "word": "电视", "rect": [252, 113, 64, 56] },
+      { "id": "table", "word": "餐桌", "rect": [245, 222, 78, 45] },
+      { "id": "chair", "word": "椅子", "rect": [262, 258, 22, 34] },
+      { "id": "bed", "word": "床", "rect": [432, 89, 99, 97] },
+      { "id": "washer", "word": "洗衣机", "rect": [94, 320, 34, 48] },
+      { "id": "heater", "word": "热水器", "rect": [36, 315, 20, 45], "stand": [108, 288, 28, 12] },
+      { "id": "rules", "rect": [333, 97, 24, 27], "stand": [330, 150, 40, 26] },
+      { "id": "sofa", "word": "沙发", "rect": [51, 220, 96, 58] },
+      { "id": "desk", "word": "书桌", "rect": [398, 298, 63, 66] },
+      { "id": "wardrobe", "word": "衣柜", "rect": [395, 74, 44, 80] },
+      { "id": "curtains", "word": "窗帘", "rect": [425, 15, 75, 62], "stand": [398, 172, 34, 20] },
+      { "id": "boxes1", "sprite": "vg_prop_boxes", "at": [150, 208], "width": 40 },
+      { "id": "boxes2", "sprite": "vg_prop_boxes", "at": [364, 262], "width": 40 },
+      { "id": "dust1", "sprite": "vg_prop_dust", "at": [204, 206], "width": 34 },
+      { "id": "dust2", "sprite": "vg_prop_dust", "at": [330, 334], "width": 34 }
+    ]
+  }
+}

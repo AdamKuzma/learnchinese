@@ -11,6 +11,8 @@ struct SettingsView: View {
     @State private var missionDifficulty = SharedStore.missionDifficulty
     @State private var missionVocabSource = SharedStore.missionVocabSource
     @State private var missionThemes = SharedStore.missionThemes
+    @AppStorage("wordMap.showPinyin") private var showMapPinyin = false
+    @AppStorage("wordMap.showEnglish") private var showMapEnglish = false
 
     var body: some View {
         List {
@@ -42,6 +44,18 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.menu)
+                }
+                .appListRowBackground()
+            }
+
+            Section {
+                AppSectionHeader(title: "Map")
+                    .padding(.top, 16)
+                    .appListSectionTitle()
+
+                VStack(spacing: 12) {
+                    Toggle("Show pinyin", isOn: $showMapPinyin)
+                    Toggle("Show English", isOn: $showMapEnglish)
                 }
                 .appListRowBackground()
             }

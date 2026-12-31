@@ -1,0 +1,1562 @@
+[
+  {
+    "text" : "你刚到这个城市，想在这里租房。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "这里是青瓦路。听说这儿有公寓出租。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "前面有一块布告栏。去看看吧。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "欢迎光临！随便看看。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "还没租到公寓？租到了再来，我给你一个好价格！",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "嘘……下棋的时候要安静。",
+    "speaker" : "grandpa"
+  },
+  {
+    "text" : "年轻人，你会下棋吗？下次我教你。",
+    "speaker" : "grandpa"
+  },
+  {
+    "text" : "你好！你是新来的吗？",
+    "speaker" : "kid"
+  },
+  {
+    "text" : "出租广告在布告栏上，就在那边！",
+    "speaker" : "kid"
+  },
+  {
+    "text" : "欢迎欢迎！你想租房吗？",
+    "speaker" : "li"
+  },
+  {
+    "text" : "外面的布告栏上有出租广告。你先去看看，看完再来找我！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "你好。你迟到了两分钟。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "我姓林，是这套公寓的房东。我的时间不多，我们开始吧。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "客厅很宽敞。窗户朝南，所以非常明亮。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "这里晚上也很安静。我不喜欢吵。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "我刚才说了：客厅为什么明亮？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "请认真听。窗户朝南，所以明亮。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "你有什么问题，现在可以问。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "三楼。楼层不高，而且有电梯，搬家很方便。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "不可以。合同上写得很清楚：只能一个人住。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "墙上有《房客规定》，请看一下。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "都是新的，非常干净。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "冰箱、微波炉、洗衣机、热水器都有。请保持干净。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "走廊的右边还有一间书房。请自己去参观，然后回来找我。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "我是刘师傅。空调、热水器、洗衣机，我都会维修。",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "东西坏了，就联系我！",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "哎呀，你来啦！小李给我打电话了。欢迎欢迎！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "不好意思，家里有点儿乱……我的眼镜呢？啊，在头上。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "我姓王，是这套公寓的房东。叫我王叔就行！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "这里是客厅。吃饭、看电视，都在这儿。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "考考你：我们现在在哪个房间？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "哈哈，不是不是。这里有餐桌，有电视，是客厅。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "对啦！卧室和阳台在右边，厨房和卫生间在左边。你随便参观！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "东西也可以随便检查。冰箱、空调、洗衣机，都看看！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "看完了再来找我，我们聊聊家具的事。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "哎哟，新面孔！你是来看房的吧？",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "我是张奶奶，在这个小区住了四十年了。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "你先去看公寓，看完再来花园找我。我什么都告诉你！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "布告栏上贴着几张广告。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "“出租”是什么意思？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "不对。再看看广告：公寓出租，每个月要付房租。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "哪一套公寓的面积更大？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "不对。公寓A的面积是45平方米，公寓B是70平方米。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "公寓A的房租是多少？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "不对。3200元是公寓B的房租。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "不对。45是公寓A的面积：45平方米。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "两套公寓的地址都在青瓦路。广告上说，看房要先联系中介。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "中介就在这条路上。去问问吧。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "这个衣柜是用老木头做的，可以放很多衣服。四百元。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "窗帘有红色的，也有蓝色的。蓝色的挂在卧室里最好看。一百元。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "这张书桌很结实，看书、工作都合适。两百五十元。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "椅子不卖。你买书桌，我送你一把！",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "这张沙发又大又软，坐三个人没问题。三百元。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "这张床很舒服。不过，你的公寓里已经有床了吧？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "这张餐桌是圆的。一家人坐在一起吃饭，最好了。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "冰箱有点儿旧，不过还能用。里面……你别打开！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "微波炉是去年买的，很新！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "空调……应该没问题吧。夏天开了就知道了。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "电视有点儿小，可是看新闻没问题。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "这张餐桌是我爷爷的。很老，也很结实！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "椅子只有一把。一个人住，够了吧？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "这张床很舒服。我在上面睡了十年午觉！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "洗衣机声音有点儿大，可是洗得很干净。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "热水器要等十分钟才有热水。你可以先唱一首歌。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "啊，那是我的旧报纸。我搬走，我马上搬走！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "门关着，没有人开门。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "我还不知道哪儿有公寓出租。先去看看布告栏吧。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "冰箱是新的。请保持干净。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "微波炉用完以后，请擦干净。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "空调每年检查一次。不会有问题。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "电视很大。晚上十点以后，请小声一点儿。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "这张餐桌可以坐六个人。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "搬椅子的时候，请轻一点儿。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "床是新换的。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "洗衣机在卫生间里。晚上请不要洗衣服。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "热水器二十四小时都有热水。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "墙上贴着《房客规定》。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "规定很重要。请记住。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "慢慢看，不着急！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "卧室和阳台都在右边，你去参观一下。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "冰箱、电视、洗衣机……你随便检查！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "书房在走廊的右边。请先去参观，然后回来找我。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "你找到公寓了吗？我家也在这个小区！",
+    "speaker" : "kid"
+  },
+  {
+    "text" : "欢迎欢迎！请坐，请坐！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "我是小李，是这里的中介。青瓦路的每一套公寓，我都知道！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "你是来租房的，对吧？",
+    "speaker" : "li"
+  },
+  {
+    "text" : "太好了！找我就对了！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "先说说你的要求。你一个人住，还是和室友一起住？",
+    "speaker" : "li"
+  },
+  {
+    "text" : "一个人住好啊，安静，自由！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "有室友可以一起付房租，也不错！不过有的房东不喜欢，我们以后再说。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "那对你来说，什么最重要？价格、环境，还是交通？",
+    "speaker" : "li"
+  },
+  {
+    "text" : "明白！公寓A的价格很合适，房租不贵。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "明白！公寓B的环境特别好，又安静又干净。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "明白！这个小区的交通很方便，两套公寓都可以。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "我看啊，广告上的两套公寓都很合适。离这儿很近，看房也方便。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "“合适”是什么意思？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "不是这个意思。合适的公寓，就是你住起来正好的公寓。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "我说得太快了吗？考考你：公寓A和公寓B，哪一套的价格更低？",
+    "speaker" : "li"
+  },
+  {
+    "text" : "不对不对。公寓A每月1800元，公寓B每月3200元。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "对！好，我现在就给两位房东打电话。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "你先去看公寓A。房东姓王，大家都叫他王叔。出门往左走就到了。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "看房的时候要多看、多问。看完A，再去看公寓B！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "看房要先联系中介。去中介问问吧。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "公寓A看了吗？出门往左走就到了。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "王叔人很好，就是家里有点儿乱。你别笑他！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "小李说先看公寓A。看完再来这儿。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "都看完了？怎么样？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "哈哈，我也觉得不错！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "哈哈哈，对不起！我明天打扫，一定打扫！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "你想问家具的事。怎么问？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "不对。你想问的是家具。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "家具嘛……有床，有餐桌，还有一把椅子。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "没有沙发，没有衣柜，也没有书桌。上一位房客搬家的时候都带走了。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "窗帘……哎，窗帘我也找不到了。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "公寓A没有什么家具？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "床和餐桌都有啊！没有的是沙发、衣柜和书桌。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "冰箱和电视都有啊！没有的是沙发、衣柜和书桌。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "不过房租便宜嘛！家具店就在旁边，陈师傅的东西又好又不贵。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "你再去看看公寓B，比较一下。林女士的公寓很漂亮，就是……有点儿贵。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "公寓B在家具店的右边。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "房东林女士很认真。你千万别迟到！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "回来啦？慢慢想，不着急。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "我在找我的钥匙……你看见了吗？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "看完了？书房很适合工作和学习。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "小李说，你也看了王先生的公寓。你可以比较一下。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "哪一套公寓更宽敞？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "不对。公寓A只有45平方米，我这套有70平方米。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "哪一套公寓的房租更便宜？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "不对。我这里每月3200元。好公寓不便宜。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "对。我的公寓不便宜，但是宽敞、明亮、安静。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "租哪一套，你自己决定。决定以前，可以问问邻居，他们了解这个小区。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "想了解周围的环境？去社区花园问问张奶奶，她什么都知道！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "花园就在布告栏旁边，圆门的后面。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "想好了再来找我。请不要迟到。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "哎哟，是你呀！听说你看了老王和林女士的公寓？",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "我是张奶奶，在这个小区住了四十年。这里的事，我都知道！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "以后我们可能是邻居了。你想问什么？",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "很安全！晚上有保安，邻居们也都认识。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "四十年了，我家从来没丢过东西。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "周围什么都有：超市、菜市场、医院，走路五分钟就到。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "这个花园也是我们小区的。早上可以来打太极！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "方便！路口就有地铁站。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "不过早上八点的地铁很拥挤。你要早一点儿出门。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "再告诉你两件事。别说是我说的……",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "老王人很好，房租也可以商量。可是他什么都忘，东西坏了，维修要等很久。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "林女士很严格，房租一分钱也不能少。可是她很负责，有问题马上解决。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "张奶奶说，早上的地铁怎么样？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "不是不是！早上人太多了，很拥挤！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "哪位房东很负责，有问题马上解决？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "老王？他人好，可是什么都忘。负责的是林女士。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "两套公寓都不错，周围的环境也都好。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "住哪儿，你自己决定吧！决定了就去找房东。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "两套公寓都看完了？选择哪一套，你自己决定。",
+    "speaker" : "li"
+  },
+  {
+    "text" : "决定以后，去找那位房东商量房租。记住，要有礼貌！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "你来了。决定了吗？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "很好的选择。我喜欢决定得快的人。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "你想问房租能不能便宜一点儿。怎么说最有礼貌？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "请注意礼貌。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "房租不能商量。每月3200元，这个价格很合适。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "但是租期可以商量。你想租多久？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "很好。租一年的话，网费由我来付。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "可以。半年以后，我们可以再签。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "押金是两个月的房租，一共6400元。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "退租的时候，公寓干净、家具没坏，押金全部还给你。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "你想知道水和电的钱谁付。应该问什么？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "面积是公寓的大小。水和电的钱叫“水电费”。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "押金已经说过了。水和电的钱叫“水电费”。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "水电费由房客自己付。没有别的费用。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "房租每月一号付款。请准时。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "请再说一次：押金一共多少？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "不对。两个月的房租：3200乘以2。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "很好。合同我已经准备好了。你准备好了，就来找我签字。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "可以。想好了再来。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "回来啦！想好了吗？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "太好了！我就知道你会喜欢这儿！你的选择没有错！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "哎……你这么说，王叔很难过。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "商量？可以，可以！广告上写的是1800元……",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "那就每月1700元吧！怎么样？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "好，就这么决定了！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "1600……哎呀……好吧好吧！你是个好房客，就1600元！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "押金是一个月的房租。你退租的时候，我还给你。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "水电费你自己付，每个月大概两百元。没有别的费用了！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "哎，我刚才说了什么？你帮我记一下：押金是多少？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "不对不对……是一个月的。我自己都差点儿忘了，哈哈！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "对对对！好，我去找合同……合同放在哪儿了呢？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "你等一下再来找我签字！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "好好好，不着急。想好了再来！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "决定了吗？决定了就去找房东商量。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "记住，老王那儿，价格可以商量！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "要签合同了？太好了！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "签字以前，一定要看清楚租期和押金。这是我的工作经验！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "合同在这里。请认真看，每一条都很重要。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "合同上的租期是多久？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "再看看合同：“租期：半年”。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "空调、热水器坏了，谁负责维修？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "不对。合同上写着：由房东负责维修。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "对。东西坏了，请联系我。我负责。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "没有问题的话，请签字。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "很好。这是钥匙。请不要弄丢。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "这套公寓没有沙发、衣柜、书桌和窗帘，你需要自己买。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "陈师傅的家具店不错。我就住在青瓦路上，有问题请联系我。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "林女士的合同很长吧？哈哈，慢慢看！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "要签合同了？签字以前要看清楚哦！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "欢迎光临！哦，你就是林女士的新房客吧？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "我做了三十年家具，店里的每一件都是我自己做的。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "你的公寓缺什么家具？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "这些你的公寓里已经有了吧？再想想，房东说要买什么？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "没问题，都有！你在店里走一走，看到喜欢的就告诉我。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "你是我们的新邻居！欢迎欢迎！",
+    "speaker" : "kid"
+  },
+  {
+    "text" : "听说你租到公寓了？恭喜恭喜！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "入住以后有问题，先联系房东。房东不管，再来找我！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "你好。房租每月一号付款，请不要忘记。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "哟，是林女士的房客！她的公寓很干净吧？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "我的公寓还在出租。你有朋友想租房吗？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "新邻居！搬家累不累？",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "家里缺什么，就去陈师傅的家具店。告诉他是张奶奶让你去的！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "门锁着。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "这是王叔的公寓。我已经租了公寓B。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "空调修好了，很凉快。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "慢慢选。沙发、衣柜、书桌、窗帘，店里都有。看到喜欢的就告诉我！",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "怎么样？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "好眼光！",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "好，慢慢看。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "蓝色的窗帘已经是你的了。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "这张书桌已经是你的了。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "这个衣柜已经是你的了。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "都选好了？沙发、衣柜、书桌、窗帘，一共一千零五十元。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "你想问能不能便宜一点儿。怎么说？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "贵一点儿？哈哈，你真有意思！你想说的是“便宜”吧？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "不付款可不行啊！你想问的是价格吧？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "哈哈，新邻居嘛！一千元，不能再少了。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "你怎么付款？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "好嘞，收到了！今天下午我把家具送到你家。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "你的地址是哪儿？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "嗯？那不是你家吧？再想想你的地址。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "青瓦路4号，记住了！搬家辛苦了，以后常来！",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "下午，新家具送到了。回家看看吧！",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "这张沙发已经是你的了。",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "家具用得满意吗？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "有问题就来找我。我做的家具，我负责！",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "今天很热。你想打开空调……",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "……没有反应。空调坏了！",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "合同上写着：东西坏了，房东负责维修。我得联系房东。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "林女士说过，她就住在青瓦路上。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "新沙发又大又软。坐一下……太舒服了！",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "新书桌。以后可以在这儿学中文。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "新衣柜。衣服都放进去了。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "蓝色的新窗帘。早上不会太亮了。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "搬家的箱子。空调修好以后再打开吧。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "地上有很多灰尘。空调修好以后再打扫吧。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "你好。有什么事吗？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "空调坏了。你怎么告诉房东？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "我没听懂。请说清楚：什么东西坏了？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "空调坏了？我知道了。维修由我负责。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "刘师傅吗？青瓦路4号，空调需要检查。现在。谢谢。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "我已经联系刘师傅了，他马上到。请回家等他。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "空调还是坏的。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "你回来了。我检查一下空调……",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "刘师傅打开空调，看了看里面。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "找到了，有一根线松了。……好了！",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "空调又吹出凉风了。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "维修的费用由房东付，你不用付款。",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "下次家里的东西坏了，你应该先联系谁？",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "不对。合同上写着：房东负责维修。先联系房东。",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "对。冰箱、热水器、洗衣机坏了，也可以找我。再见！",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "空调修好了。现在可以打开搬家的箱子，打扫一下了。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "你打开搬家的箱子，把东西一件一件放好。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "这里有很多灰尘。你打扫了一下……干净了！",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "咚咚咚。有人敲门。是房东！",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "我来检查一下。……很干净。很好。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "家具放得很整齐，窗帘的颜色也合适。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "搬家很累吧。住得满意吗？",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "很好。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "当然。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "欢迎入住青瓦小区。你是一位很好的房客。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "住得满意吗？太好了！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "你的朋友想租房的话，一定要告诉我。我给他们找最合适的公寓！",
+    "speaker" : "li"
+  },
+  {
+    "text" : "很好。请继续保持。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "住得满意吗？我就知道你会喜欢我们小区。",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "有空就来花园坐坐。我们是邻居嘛！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "听说你选择了林女士的公寓？没关系，没关系！以后我们还是邻居嘛！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "再看看合同：“租期：一年”。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "签合同以前，请认真看每一条。这是我的建议。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "合同找到了！在冰箱上面……别问我为什么。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "你先看看。没问题的话，我们就签字。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "合同上的租期是多久？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "空调、热水器坏了，谁负责维修？",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "合同上写着：由房东负责维修。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "对对对，东西坏了就找我，我负责！……可能要等几天。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "没问题吧？在这儿签字！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "好啦！这是钥匙……钥匙呢？啊，在我口袋里！给你！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "从今天起，你就是我的房客了！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "对了，沙发、衣柜、书桌和窗帘要自己买。去家具店找陈师傅吧！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "我去社区花园找张奶奶聊天。有事就去花园找我！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "欢迎光临！哦，你就是老王的新房客吧？",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "你好。听说你住在王先生那里。……祝你好运。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "住得怎么样？有事就来花园找我。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "……我的茶杯呢？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "这是林女士的公寓。我已经租了公寓A。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "青瓦路1号，记住了！搬家辛苦了，以后常来！",
+    "speaker" : "chen"
+  },
+  {
+    "text" : "王叔说过，有事就去社区花园找他。",
+    "speaker" : "player"
+  },
+  {
+    "text" : "哟，是你！住得怎么样？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "嗯？我没听懂。家里什么东西坏了吗？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "空调坏了？哎呀！别着急，我负责，我负责！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "我马上联系刘师傅……他的电话……我写在哪儿了呢？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "老王！刘师傅就在青瓦路上，红灯笼的旁边！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "对对对！你帮我去找他，好不好？就说王叔请他来检查空调。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "我是刘师傅。什么东西坏了？",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "告诉刘师傅你的问题。",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "嗯？王叔的公寓里，什么东西坏了？",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "空调啊，小问题。地址是青瓦路1号，对吧？",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "我马上到。你先回家等我。",
+    "speaker" : "liu"
+  },
+  {
+    "text" : "刘师傅在青瓦路上，红灯笼的旁边。快去吧！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "找刘师傅？他就在青瓦路上，红灯笼的旁边。快去吧！",
+    "speaker" : "zhang"
+  },
+  {
+    "text" : "我来看看我的新房客！哇——这是我的公寓吗？这么干净！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "沙发、书桌、窗帘……比我住的时候漂亮多了！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "搬家辛苦了。住得满意吗？",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "满意就好，满意就好！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "哈哈哈！下次坏了，我一定马上联系刘师傅！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "欢迎入住青瓦小区！以后我们就是邻居了。",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "这么干净的公寓，我都不想走了！哈哈！",
+    "speaker" : "wang"
+  },
+  {
+    "text" : "听说你选择了王先生的公寓。没关系。祝你好运。",
+    "speaker" : "lin"
+  },
+  {
+    "text" : "房东",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "房客",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "邻居",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "中介",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "室友",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "客厅",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "卧室",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "厨房",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "卫生间",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "阳台",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "书房",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "走廊",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "家具",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "沙发",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "床",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "衣柜",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "书桌",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "椅子",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "餐桌",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "窗帘",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "冰箱",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "空调",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "洗衣机",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "电视",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "热水器",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "微波炉",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "小区",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "楼层",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "面积",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "地址",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "环境",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "周围",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "交通",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "电梯",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "租房",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "出租",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "搬家",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "看房",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "联系",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "选择",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "参观",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "入住",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "退租",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "房租",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "押金",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "合同",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "费用",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "付款",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "签字",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "水电费",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "租期",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "价格",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "安静",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "方便",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "干净",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "宽敞",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "明亮",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "合适",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "满意",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "安全",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "拥挤",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "商量",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "比较",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "决定",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "维修",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "打扫",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "检查",
+    "speaker" : "narrator"
+  },
+  {
+    "text" : "负责",
+    "speaker" : "narrator"
+  }
+]

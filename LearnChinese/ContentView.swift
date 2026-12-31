@@ -26,7 +26,7 @@ struct ContentView: View {
 private enum PreviewStore {
     static let container: ModelContainer = {
         let container = try! ModelContainer(
-            for: Flashcard.self, ItemProgress.self, DailyActivity.self,
+            for: Flashcard.self, ItemProgress.self, DailyActivity.self, MapJournalEntry.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         let calendar = Calendar.current

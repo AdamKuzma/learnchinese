@@ -147,9 +147,31 @@ struct ManageCardsView: View {
     }
 
     private func vocabularyRow(_ card: Flashcard) -> some View {
-        Button {
+        VocabularyCardRow(
+            card: card,
+            stars: kind == .vocabulary
+                ? VocabStars.count(for: ItemProgress.matching(card, in: progressRecords))
+                : nil
+        ) {
             selectedCard = card
-        } label: {
+        }
+    }
+
+    private func delete(from sectionCards: [Flashcard], offsets: IndexSet) {
+        for index in offsets {
+            context.delete(sectionCards[index])
+        }
+    }
+}
+
+struct VocabularyCardRow: View {
+    let card: Flashcard
+    /// Nil hides the star rating.
+    var stars: Int?
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button(action: onSelect) {
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(card.hanzi)
@@ -161,27 +183,16 @@ struct ManageCardsView: View {
                         .font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, kind == .vocabulary ? 28 : 0)
+                .padding(.trailing, stars == nil ? 0 : 28)
 
-                if kind == .vocabulary {
-                    PixelStarRating(count: VocabStars.count(for: progressRecord(for: card)))
+                if let stars {
+                    PixelStarRating(count: stars)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .appListRowBackground()
-    }
-
-    private func progressRecord(for card: Flashcard) -> ItemProgress? {
-        let keys = Set(HanziNormalizer.lookupKeys(for: card.hanzi))
-        return progressRecords.first { keys.contains($0.normalizedHanzi) }
-    }
-
-    private func delete(from sectionCards: [Flashcard], offsets: IndexSet) {
-        for index in offsets {
-            context.delete(sectionCards[index])
-        }
     }
 }
 

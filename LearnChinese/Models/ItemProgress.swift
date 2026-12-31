@@ -100,6 +100,13 @@ final class ItemProgress {
     }
 }
 
+extension ItemProgress {
+    static func matching(_ card: Flashcard, in records: [ItemProgress]) -> ItemProgress? {
+        let keys = Set(HanziNormalizer.lookupKeys(for: card.hanzi))
+        return records.first { keys.contains($0.normalizedHanzi) }
+    }
+}
+
 enum DayKeyStore {
     static func decode(_ json: String) -> Set<String> {
         guard let data = json.data(using: .utf8),

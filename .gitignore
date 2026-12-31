@@ -19,3 +19,5 @@ vendor/bundle
 *.cer
 *.certSigningRequest
 AuthKey_*.p8
+# Local secrets written by `elevenlabs onboard`
+/.env

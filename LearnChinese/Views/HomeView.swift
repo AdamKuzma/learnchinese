@@ -5,7 +5,6 @@
 
 import SwiftUI
 import SwiftData
-import Combine
 import UIKit
 
 struct HomeView: View {
@@ -27,7 +26,7 @@ struct HomeView: View {
                         .foregroundStyle(Color.appForeground)
                         .accessibilityAddTraits(.isHeader)
 
-                    BlockStatusLine()
+                    LessonQueueLine(summary: lessonQueueSummary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 16)
@@ -55,6 +54,15 @@ struct HomeView: View {
 
             Section {
                 NavigationLink {
+                    ThemesView()
+                } label: {
+                    Label("Themes", systemImage: "square.grid.2x2.fill")
+                }
+            }
+            .appListRowBackground()
+
+            Section {
+                NavigationLink {
                     ManageCardsView(kind: .grammar)
                 } label: {
                     Label {
@@ -72,18 +80,9 @@ struct HomeView: View {
 
             Section {
                 NavigationLink {
-                    DailyMissionView()
+                    WordMapPromptView()
                 } label: {
-                    Label("Daily Mission", systemImage: "flag.fill")
-                }
-            }
-            .appListRowBackground()
-
-            Section {
-                NavigationLink {
-                    DailyVoiceView()
-                } label: {
-                    Label("Daily Voice", systemImage: "mic.fill")
+                    Label("Map", systemImage: "map.fill")
                 }
             }
             .appListRowBackground()
@@ -104,8 +103,6 @@ struct HomeView: View {
             } footer: {
                 if !canStartQuiz {
                     Text(quizDisabledReason)
-                } else {
-                    Text(lessonQueueSummary)
                 }
             }
             .appListRowBackground()
@@ -148,6 +145,7 @@ struct HomeView: View {
             loadProfilePhoto()
             Flashcard.restoreSavedKinds(in: modelContext)
             Flashcard.capitalizeStoredVocabularyEnglish(in: modelContext)
+            Flashcard.repairSavedMistakes(in: modelContext)
             ProgressService.seedFSRSIfNeeded(in: modelContext)
             FlashcardDetailsPrefetcher.shared.prefetchMissingDetails(in: modelContext)
         }
@@ -203,55 +201,22 @@ struct HomeView: View {
     }
 }
 
-private struct BlockStatusLine: View {
+private struct LessonQueueLine: View {
     @EnvironmentObject private var blocker: AppBlocker
-    @State private var now = Date()
-
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    let summary: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: iconName)
-                Text(statusText)
-            }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            Text(summary)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
 
             if !blocker.isAuthorized {
-                Button("Grant access") {
+                Button("Grant Screen Time access") {
                     Task { await blocker.requestAuthorization() }
                 }
                 .font(.subheadline)
             }
         }
-        .onReceive(timer) { now = $0 }
-    }
-
-    private var iconName: String {
-        if !blocker.isAuthorized {
-            return "exclamationmark.triangle.fill"
-        }
-        if blocker.isUnlocked {
-            return "lock.open"
-        }
-        if blocker.isBlocking {
-            return "lock.fill"
-        }
-        return "lock.open"
-    }
-
-    private var statusText: String {
-        if !blocker.isAuthorized {
-            return "Screen Time access not granted"
-        }
-        if blocker.isUnlocked {
-            let minutes = max(0, Int(blocker.remainingEnergyMinutes(at: now).rounded(.down)))
-            return "Apps unlocked for \(minutes)min"
-        }
-        if blocker.isBlocking {
-            return "Apps locked"
-        }
-        return "No apps blocked"
     }
 }

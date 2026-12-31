@@ -1,0 +1,55 @@
+{
+  "narrator": {
+    "voice_id": "sWFjfLoPg7p07sMt2Cfl",
+    "name": "Jade",
+    "why": "warm, clear standard Mandarin; reads the narration and every vocabulary word"
+  },
+  "player": {
+    "voice_id": "LjBeyznFen1k3zaKo7qS",
+    "name": "Newzhen - Sincere, Warm & Clear",
+    "why": "young man, sincere and gentle"
+  },
+  "li": {
+    "voice_id": "lkK6X9yp6sIA3vecwS2p",
+    "name": "Hou Xiaohou - Enthusiastic, Friendly & Warm",
+    "why": "young, energetic: the talkative agent"
+  },
+  "wang": {
+    "voice_id": "XAV9ErNepIMDFPmlJ3pQ",
+    "name": "Anzhao - Beijing Mandarin",
+    "why": "warm middle-aged Beijing man: the friendly, scatterbrained landlord"
+  },
+  "lin": {
+    "voice_id": "BqljjWyTnrioXPCNkCd4",
+    "name": "Stella Gu - Cold, Indifferent and Calm",
+    "why": "cool and precise: the strict landlord"
+  },
+  "zhang": {
+    "voice_id": "rBhzOvBlLbfbID0p19ok",
+    "name": "Helen - Storytelling Voice",
+    "tag": "[elderly voice]",
+    "why": "mature, warm storyteller, aged up for Grandma Zhang"
+  },
+  "chen": {
+    "voice_id": "wANHrjUjSeu6xPACDSus",
+    "name": "alvinluo",
+    "why": "slightly hoarse Beijing Mandarin: the old furniture maker"
+  },
+  "liu": {
+    "voice_id": "cwzmKSYMCC9Aym1ymCnt",
+    "name": "Mr. Chen - Trustworthy",
+    "why": "steady and dependable: the repairman"
+  },
+  "grandpa": {
+    "voice_id": "007rapvffUWW4JvRagws",
+    "name": "Bo - Calm and serene",
+    "tag": "[elderly voice]",
+    "why": "calm and unhurried, aged up for the old chess player"
+  },
+  "kid": {
+    "voice_id": "ncfVpckS6VF8edUd8USJ",
+    "name": "Lily Xu - Sweet & Energetic",
+    "tag": "[childlike voice]",
+    "why": "bright and energetic, pitched young for the kid"
+  }
+}

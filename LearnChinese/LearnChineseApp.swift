@@ -37,6 +37,6 @@ struct LearnChineseApp: App {
                     }
                 }
         }
-        .modelContainer(for: [Flashcard.self, ItemProgress.self, DailyActivity.self])
+        .modelContainer(for: [Flashcard.self, ItemProgress.self, DailyActivity.self, MapJournalEntry.self])
     }
 }
