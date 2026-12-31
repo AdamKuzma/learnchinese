@@ -72,6 +72,7 @@ struct WordMapPromptView: View {
                 .padding(.leading, 14)
                 .mapSurface(RoundedRectangle(cornerRadius: 29))
                 .layoutPriority(1)
+                .padding(.bottom, 18)
             }
         }
         .padding(.horizontal, 22)
@@ -81,6 +82,12 @@ struct WordMapPromptView: View {
         .background(MapInk.paper.ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // Wait for the navigation push so focusing reliably opens the keyboard.
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, request == nil else { return }
+            focused = true
+        }
         .toolbar {
             if request == nil {
                 ToolbarItem(placement: .topBarTrailing) {
