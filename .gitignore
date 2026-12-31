@@ -3,3 +3,19 @@ LearnChinese/Secrets.plist
 xcuserdata/
 *.xcuserstate
 .DS_Store
+
+# fastlane / signing artifacts (never commit secrets)
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+fastlane/README.md
+vendor/bundle
+.bundle
+*.ipa
+*.dSYM.zip
+*.mobileprovision
+*.p12
+*.cer
+*.certSigningRequest
+AuthKey_*.p8

@@ -1,0 +1,119 @@
+# Ad-hoc OTA builds for the Chinese iOS app.
+#
+# Triggers:
+#   - workflow_dispatch: start a build from the GitHub iOS/Android app or the website
+#   - push to main: automatic rebuild after code lands on the default branch
+#
+# To stop automatic builds, comment out the `push:` block below and keep
+# workflow_dispatch. See docs/OTA_BUILDS.md for secrets and iPhone setup.
+
+name: OTA ad-hoc build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: Optional notes shown to testers in Firebase App Distribution
+        required: false
+        default: ""
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ota-adhoc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ota:
+    name: Build and distribute ad-hoc IPA
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check required secrets
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_TESTERS: ${{ secrets.FIREBASE_TESTERS }}
+          FIREBASE_GROUPS: ${{ secrets.FIREBASE_GROUPS }}
+        run: |
+          missing=0
+          for name in \
+            APP_STORE_CONNECT_API_KEY_ID \
+            APP_STORE_CONNECT_ISSUER_ID \
+            APP_STORE_CONNECT_API_KEY_BASE64 \
+            BUILD_CERTIFICATE_BASE64 \
+            P12_PASSWORD \
+            FIREBASE_APP_ID \
+            FIREBASE_SERVICE_ACCOUNT_JSON
+          do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub secret ${name}. See docs/OTA_BUILDS.md"
+              missing=1
+            fi
+          done
+          if [ -z "$FIREBASE_TESTERS" ] && [ -z "$FIREBASE_GROUPS" ]; then
+            echo "::error::Set FIREBASE_TESTERS and/or FIREBASE_GROUPS. See docs/OTA_BUILDS.md"
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          echo "Selected developer dir: $(xcode-select -p)"
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Cache Swift packages and DerivedData
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: xcode-${{ runner.os }}-${{ hashFiles('LearnChinese.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          restore-keys: |
+            xcode-${{ runner.os }}-${{ hashFiles('LearnChinese.xcodeproj/project.pbxproj') }}-
+            xcode-${{ runner.os }}-
+
+      - name: Build and distribute
+        env:
+          FASTLANE_HIDE_CHANGELOG: "1"
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_TESTERS: ${{ secrets.FIREBASE_TESTERS }}
+          FIREBASE_GROUPS: ${{ secrets.FIREBASE_GROUPS }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OTA_RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
+        run: bundle exec fastlane ios ota
+
+      - name: Upload IPA artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LearnChinese-adhoc-${{ github.run_number }}
+          path: build/LearnChinese.ipa
+          if-no-files-found: ignore
+          retention-days: 14
