@@ -2,6 +2,7 @@
 
 require "base64"
 require "fileutils"
+require "shellwords"
 require "tmpdir"
 
 opt_out_usage
@@ -12,28 +13,48 @@ EXTENSION_IDENTIFIER = "adamkuzma.LearnChinese.DeviceActivityMonitorExtension"
 PROJECT_PATH = "LearnChinese.xcodeproj"
 SCHEME = "LearnChinese"
 DEFAULT_TEAM_ID = "LK8M3QQF58"
+APP_GROUP_ID = "group.adamkuzma.LearnChinese"
+REQUIRED_CAPABILITIES = %w[FAMILY_CONTROLS APP_GROUPS].freeze
 
 platform :ios do
-  desc "Build an ad-hoc IPA and distribute it with Firebase App Distribution"
+  desc "Build a device IPA and distribute it with Firebase App Distribution"
   lane :ota do
     setup_ci if ENV["CI"]
 
+    mode = signing_mode
+    UI.message("OTA signing mode: #{mode}")
+
     api_key = load_asc_api_key
-    install_distribution_certificate
-    profiles = refresh_adhoc_profiles(api_key)
-    apply_manual_signing(profiles)
+    ensure_app_id_capabilities
+    install_signing_certificate(mode)
+    profiles = refresh_profiles(api_key, mode)
+    verify_family_controls_entitlement(profiles)
+    apply_manual_signing(profiles, mode)
     write_openai_secret_if_present
 
     build_number = next_build_number
     UI.message("Using build number #{build_number}")
 
-    ipa_path = build_adhoc_ipa(profiles, build_number)
+    ipa_path = build_ipa(profiles, build_number, mode)
     distribute_firebase(ipa_path, build_number)
   end
 end
 
 def team_id
   ENV["APPLE_TEAM_ID"].to_s.strip.empty? ? DEFAULT_TEAM_ID : ENV["APPLE_TEAM_ID"].strip
+end
+
+def signing_mode
+  mode = ENV["OTA_SIGNING_MODE"].to_s.strip.downcase
+  mode = "development" if mode.empty?
+  unless %w[development adhoc].include?(mode)
+    UI.user_error!("OTA_SIGNING_MODE must be 'development' or 'adhoc' (got #{mode.inspect})")
+  end
+  mode
+end
+
+def development_mode?(mode)
+  mode == "development"
 end
 
 def required_env!(name)
@@ -69,13 +90,53 @@ def load_asc_api_key
   end
 end
 
-def install_distribution_certificate
-  p12_base64 = required_env!("BUILD_CERTIFICATE_BASE64")
-  p12_password = required_env!("P12_PASSWORD")
+def ensure_app_id_capabilities
+  [APP_IDENTIFIER, EXTENSION_IDENTIFIER].each do |identifier|
+    bundle_id = Spaceship::ConnectAPI::BundleId.find(identifier)
+    if bundle_id.nil?
+      UI.user_error!("App ID #{identifier} was not found. Create it in Certificates, Identifiers & Profiles, then re-run.")
+    end
+
+    existing = bundle_id.get_capabilities.map(&:capability_type)
+    UI.message("#{identifier} capabilities: #{existing.join(', ')}")
+
+    REQUIRED_CAPABILITIES.each do |capability|
+      next if existing.include?(capability)
+
+      UI.important("Enabling #{capability} on #{identifier}")
+      begin
+        bundle_id.create_capability(capability)
+      rescue StandardError => e
+        UI.user_error!(
+          "Could not enable #{capability} on #{identifier} via the App Store Connect API (#{e.message}). " \
+          "Enable Family Controls and App Groups (#{APP_GROUP_ID}) on both App IDs in the developer portal, then re-run."
+        )
+      end
+    end
+  end
+
+  UI.important(
+    "If signing later fails on App Groups, open both App IDs and assign #{APP_GROUP_ID}. " \
+    "The API can enable the App Groups capability, but assigning the group itself may still need the developer portal."
+  )
+end
+
+def certificate_secret_names(mode)
+  if development_mode?(mode)
+    %w[DEV_CERTIFICATE_BASE64 DEV_P12_PASSWORD]
+  else
+    %w[BUILD_CERTIFICATE_BASE64 P12_PASSWORD]
+  end
+end
+
+def install_signing_certificate(mode)
+  cert_secret, password_secret = certificate_secret_names(mode)
+  p12_base64 = required_env!(cert_secret)
+  p12_password = required_env!(password_secret)
 
   cert_dir = File.join(Dir.tmpdir, "learnchinese-signing")
   FileUtils.mkdir_p(cert_dir)
-  cert_path = File.join(cert_dir, "distribution.p12")
+  cert_path = File.join(cert_dir, "#{mode}.p12")
   File.binwrite(cert_path, Base64.decode64(p12_base64))
 
   keychain_name = ENV["MATCH_KEYCHAIN_NAME"]
@@ -91,21 +152,24 @@ ensure
   FileUtils.rm_f(cert_path) if defined?(cert_path) && cert_path
 end
 
-def refresh_adhoc_profiles(api_key)
+def refresh_profiles(api_key, mode)
   output_dir = File.expand_path("../build/profiles", __dir__)
   FileUtils.mkdir_p(output_dir)
+  prefix = development_mode?(mode) ? "Development" : "AdHoc"
 
-  app_profile = fetch_adhoc_profile(
+  app_profile = fetch_profile(
     api_key: api_key,
     identifier: APP_IDENTIFIER,
-    filename: "LearnChinese_AdHoc.mobileprovision",
-    output_dir: output_dir
+    filename: "LearnChinese_#{prefix}.mobileprovision",
+    output_dir: output_dir,
+    mode: mode
   )
-  extension_profile = fetch_adhoc_profile(
+  extension_profile = fetch_profile(
     api_key: api_key,
     identifier: EXTENSION_IDENTIFIER,
-    filename: "LearnChinese_Monitor_AdHoc.mobileprovision",
-    output_dir: output_dir
+    filename: "LearnChinese_Monitor_#{prefix}.mobileprovision",
+    output_dir: output_dir,
+    mode: mode
   )
 
   {
@@ -114,17 +178,23 @@ def refresh_adhoc_profiles(api_key)
   }
 end
 
-def fetch_adhoc_profile(api_key:, identifier:, filename:, output_dir:)
-  sigh(
+def fetch_profile(api_key:, identifier:, filename:, output_dir:, mode:)
+  sigh_params = {
     api_key: api_key,
     app_identifier: identifier,
-    adhoc: true,
     force: true,
-    provisioning_name: "LearnChinese AdHoc #{identifier}",
+    provisioning_name: "LearnChinese #{development_mode?(mode) ? 'Development' : 'AdHoc'} #{identifier}",
     filename: filename,
     output_path: output_dir,
     team_id: team_id
-  )
+  }
+  if development_mode?(mode)
+    sigh_params[:development] = true
+  else
+    sigh_params[:adhoc] = true
+  end
+
+  sigh(sigh_params)
 
   {
     name: lane_context[SharedValues::SIGH_NAME],
@@ -133,14 +203,46 @@ def fetch_adhoc_profile(api_key:, identifier:, filename:, output_dir:)
   }
 end
 
-def apply_manual_signing(profiles)
+def verify_family_controls_entitlement(profiles)
+  profiles.each do |identifier, profile|
+    path = profile[:path]
+    UI.user_error!("Missing provisioning profile for #{identifier}") if path.to_s.empty? || !File.exist?(path)
+
+    plist = `security cms -D -i #{path.shellescape}`
+    unless $?.success?
+      UI.important("Could not decode #{path} to verify Family Controls; continuing to the archive step.")
+      next
+    end
+
+    unless plist.include?("com.apple.developer.family-controls")
+      UI.user_error!(
+        "Provisioning profile #{profile[:name]} for #{identifier} does not include " \
+        "com.apple.developer.family-controls. Enable Family Controls on that App ID, " \
+        "then regenerate the profile. Ad-hoc/App Store profiles also need Apple's " \
+        "Family Controls (Distribution) approval."
+      )
+    end
+  end
+end
+
+def signing_identity(mode)
+  development_mode?(mode) ? "Apple Development" : "Apple Distribution"
+end
+
+def export_method_name(mode)
+  development_mode?(mode) ? "development" : "ad-hoc"
+end
+
+def apply_manual_signing(profiles, mode)
+  identity = signing_identity(mode)
+
   update_code_signing_settings(
     use_automatic_signing: false,
     path: PROJECT_PATH,
     team_id: team_id,
     targets: ["LearnChinese"],
     build_configurations: ["Release"],
-    code_sign_identity: "Apple Distribution",
+    code_sign_identity: identity,
     profile_name: profiles[APP_IDENTIFIER][:name],
     bundle_identifier: APP_IDENTIFIER
   )
@@ -151,7 +253,7 @@ def apply_manual_signing(profiles)
     team_id: team_id,
     targets: ["DeviceActivityMonitorExtension"],
     build_configurations: ["Release"],
-    code_sign_identity: "Apple Distribution",
+    code_sign_identity: identity,
     profile_name: profiles[EXTENSION_IDENTIFIER][:name],
     bundle_identifier: EXTENSION_IDENTIFIER
   )
@@ -213,9 +315,10 @@ rescue StandardError => e
   fallback
 end
 
-def build_adhoc_ipa(profiles, build_number)
+def build_ipa(profiles, build_number, mode)
   output_dir = File.expand_path("../build", __dir__)
   FileUtils.mkdir_p(output_dir)
+  method = export_method_name(mode)
 
   gym(
     project: PROJECT_PATH,
@@ -223,14 +326,14 @@ def build_adhoc_ipa(profiles, build_number)
     configuration: "Release",
     clean: true,
     destination: "generic/platform=iOS",
-    codesigning_identity: "Apple Distribution",
-    export_method: "ad-hoc",
+    codesigning_identity: signing_identity(mode),
+    export_method: method,
     export_team_id: team_id,
     output_directory: output_dir,
     output_name: "LearnChinese.ipa",
     xcargs: "CURRENT_PROJECT_VERSION=#{build_number} DEVELOPMENT_TEAM=#{team_id}",
     export_options: {
-      method: "ad-hoc",
+      method: method,
       teamID: team_id,
       signingStyle: "manual",
       provisioningProfiles: {
@@ -275,9 +378,11 @@ def release_notes(build_number)
   custom = ENV["OTA_RELEASE_NOTES"].to_s.strip
   sha = ENV["GITHUB_SHA"].to_s[0, 7]
   ref = ENV["GITHUB_REF_NAME"].to_s
+  mode = signing_mode
   parts = []
   parts << custom unless custom.empty?
   parts << "Build #{build_number}"
+  parts << "Signing #{mode}"
   parts << "Commit #{sha}" unless sha.empty?
   parts << "Ref #{ref}" unless ref.empty?
   parts.join(" · ")
