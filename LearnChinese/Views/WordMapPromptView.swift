@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct WordMapPromptView: View {
     @Query(sort: \Flashcard.createdAt, order: .reverse) private var cards: [Flashcard]
@@ -9,6 +10,7 @@ struct WordMapPromptView: View {
     @State private var map: WordMap?
     @State private var showingMap = false
     @State private var message: String?
+    @State private var didAutofocusPrompt = false
 
     private var trimmed: String { prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -80,14 +82,19 @@ struct WordMapPromptView: View {
         .frame(maxWidth: .infinity)
         .foregroundStyle(MapInk.text)
         .background(MapInk.paper.ignoresSafeArea())
+        .background {
+            AfterNavigationTransition {
+                // Focus only on the first settled appearance so returning from
+                // the map or journal does not reopen the keyboard mid-pop.
+                guard !didAutofocusPrompt, request == nil else { return }
+                didAutofocusPrompt = true
+                focused = true
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            // Wait for the navigation push so focusing reliably opens the keyboard.
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled, request == nil else { return }
-            focused = true
-        }
         .toolbar {
             if request == nil {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -120,6 +127,98 @@ struct WordMapPromptView: View {
             } catch {
                 message = "OpenAI couldn’t build this map. Try again."
             }
+        }
+    }
+}
+
+/// Calls `onSettled` after the hosting navigation transition has fully finished,
+/// so focusing a field raises the keyboard from the bottom instead of sliding it
+/// in with the push.
+private struct AfterNavigationTransition: UIViewControllerRepresentable {
+    var onSettled: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> Observer {
+        let observer = Observer()
+        observer.onSettled = onSettled
+        observer.session = context.coordinator
+        return observer
+    }
+
+    func updateUIViewController(_ observer: Observer, context: Context) {
+        observer.onSettled = onSettled
+        observer.session = context.coordinator
+    }
+
+    final class Coordinator {
+        var generation = 0
+    }
+
+    final class Observer: UIViewController {
+        var onSettled: (() -> Void)?
+        var session: Coordinator?
+        private var waitingForTransition = false
+        private var didNotifySettled = false
+
+        override func loadView() {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+            self.view = view
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            waitingForTransition = false
+            didNotifySettled = false
+            guard let transition = navigationTransitionCoordinator, transition.isAnimated else { return }
+            waitingForTransition = true
+            let generation = (session?.generation ?? 0) + 1
+            session?.generation = generation
+            transition.animate(alongsideTransition: nil) { [weak self] context in
+                guard let self else { return }
+                self.waitingForTransition = false
+                guard !context.isCancelled, self.session?.generation == generation else { return }
+                self.notifySettled()
+            }
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            // Non-animated appearances have no coordinator; the view is already settled.
+            guard !waitingForTransition else { return }
+            notifySettled()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            waitingForTransition = false
+            session?.generation += 1
+        }
+
+        private func notifySettled() {
+            guard !didNotifySettled else { return }
+            didNotifySettled = true
+            // Next turn so the settled layout is on screen and the keyboard
+            // can animate up independently of the navigation transition.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.view.window != nil else { return }
+                self.onSettled?()
+            }
+        }
+
+        private var navigationTransitionCoordinator: UIViewControllerTransitionCoordinator? {
+            var current: UIViewController? = self
+            var last: UIViewController = self
+            while let viewController = current {
+                if let transition = viewController.transitionCoordinator {
+                    return transition
+                }
+                last = viewController
+                current = viewController.parent
+            }
+            return last.navigationController?.transitionCoordinator
         }
     }
 }
