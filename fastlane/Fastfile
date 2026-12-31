@@ -38,6 +38,7 @@ platform :ios do
     write_openai_secret_if_present
     write_google_service_info_if_present
     ensure_firebase_app_testers_api
+    enable_ota_build_flag
 
     build_number = next_build_number
     UI.message("Using build number #{build_number}")
@@ -576,6 +577,24 @@ def ota_warning(message)
   puts "::warning::#{message}" if ENV["GITHUB_ACTIONS"] || ENV["CI"]
 end
 
+def enable_ota_build_flag
+  require "xcodeproj"
+  project_path = File.expand_path("../#{PROJECT_PATH}", __dir__)
+  project = Xcodeproj::Project.open(project_path)
+  target = project.targets.find { |item| item.name == "LearnChinese" }
+  UI.user_error!("LearnChinese target not found") unless target
+
+  target.build_configurations.each do |config|
+    existing = config.build_settings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"].to_s.strip
+    next if existing.split.include?("OTA_BUILD")
+
+    config.build_settings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] =
+      existing.empty? ? "$(inherited) OTA_BUILD" : "#{existing} OTA_BUILD"
+  end
+  project.save
+  UI.message("Set OTA_BUILD on the LearnChinese target only")
+end
+
 def firebase_credentials_path
   explicit = ENV["FIREBASE_SERVICE_ACCOUNT_JSON_PATH"].to_s.strip
   return explicit unless explicit.empty?
@@ -621,7 +640,7 @@ def build_ipa(profiles, build_number, mode)
     export_team_id: team_id,
     output_directory: output_dir,
     output_name: "LearnChinese.ipa",
-    xcargs: "CURRENT_PROJECT_VERSION=#{build_number} DEVELOPMENT_TEAM=#{team_id} SWIFT_ACTIVE_COMPILATION_CONDITIONS=OTA_BUILD",
+    xcargs: "CURRENT_PROJECT_VERSION=#{build_number} DEVELOPMENT_TEAM=#{team_id} SWIFT_ENABLE_EXPLICIT_MODULES=NO CLANG_ENABLE_EXPLICIT_MODULES=NO",
     export_options: {
       method: method,
       teamID: team_id,
