@@ -101,8 +101,8 @@ struct HomeView: View {
                 }
                 .disabled(!canStartQuiz)
             } footer: {
-                if !canStartQuiz {
-                    Text(quizDisabledReason)
+                if blocker.hasBlockedApps, vocabularyCards.isEmpty {
+                    Text("Add at least 1 vocabulary word to start a lesson.")
                 }
             }
             .appListRowBackground()
@@ -183,16 +183,6 @@ struct HomeView: View {
 
     private var canStartQuiz: Bool {
         !vocabularyCards.isEmpty && blocker.hasBlockedApps
-    }
-
-    private var quizDisabledReason: String {
-        if !blocker.hasBlockedApps {
-            return "Select at least one app to block first."
-        }
-        if vocabularyCards.isEmpty {
-            return "Add at least 1 vocabulary word to start a lesson."
-        }
-        return ""
     }
 
     private var lessonQueueSummary: String {
