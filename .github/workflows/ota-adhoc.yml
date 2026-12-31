@@ -137,6 +137,7 @@ jobs:
           FIREBASE_TESTERS: ${{ secrets.FIREBASE_TESTERS }}
           FIREBASE_GROUPS: ${{ secrets.FIREBASE_GROUPS }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
           OTA_RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
         run: bundle exec fastlane ios ota
 

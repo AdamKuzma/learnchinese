@@ -31,11 +31,13 @@ platform :ios do
     verify_family_controls_entitlement(profiles)
     apply_manual_signing(profiles, mode)
     write_openai_secret_if_present
+    write_google_service_info_if_present
 
     build_number = next_build_number
     UI.message("Using build number #{build_number}")
 
     ipa_path = build_ipa(profiles, build_number, mode)
+    verify_ipa_build_number(ipa_path, build_number)
     distribute_firebase(ipa_path, build_number)
   end
 end
@@ -286,6 +288,35 @@ def write_openai_secret_if_present
   UI.message("Wrote LearnChinese/Secrets.plist from OPENAI_API_KEY for this CI build")
 end
 
+def write_google_service_info_if_present
+  dest = File.expand_path("../LearnChinese/GoogleService-Info.plist", __dir__)
+  if File.exist?(dest)
+    UI.message("Using existing LearnChinese/GoogleService-Info.plist")
+    return
+  end
+
+  raw = ENV["GOOGLE_SERVICE_INFO_PLIST_BASE64"].to_s.strip
+  if raw.empty?
+    UI.important(
+      "GOOGLE_SERVICE_INFO_PLIST_BASE64 is not set and LearnChinese/GoogleService-Info.plist is missing. " \
+      "The IPA will still build; in-app update alerts will be skipped."
+    )
+    return
+  end
+
+  decoded = Base64.decode64(raw)
+  unless decoded.include?("GOOGLE_APP_ID") || decoded.start_with?("bplist") || decoded.include?("<plist")
+    UI.important(
+      "GOOGLE_SERVICE_INFO_PLIST_BASE64 did not decode to a GoogleService-Info.plist. " \
+      "Skipping Firebase config; in-app update alerts will be skipped."
+    )
+    return
+  end
+
+  File.binwrite(dest, decoded)
+  UI.message("Wrote LearnChinese/GoogleService-Info.plist from GOOGLE_SERVICE_INFO_PLIST_BASE64 for this CI build")
+end
+
 def firebase_credentials_path
   explicit = ENV["FIREBASE_SERVICE_ACCOUNT_JSON_PATH"].to_s.strip
   return explicit unless explicit.empty?
@@ -331,7 +362,7 @@ def build_ipa(profiles, build_number, mode)
     export_team_id: team_id,
     output_directory: output_dir,
     output_name: "LearnChinese.ipa",
-    xcargs: "CURRENT_PROJECT_VERSION=#{build_number} DEVELOPMENT_TEAM=#{team_id}",
+    xcargs: "CURRENT_PROJECT_VERSION=#{build_number} DEVELOPMENT_TEAM=#{team_id} SWIFT_ACTIVE_COMPILATION_CONDITIONS=OTA_BUILD",
     export_options: {
       method: method,
       teamID: team_id,
@@ -344,6 +375,39 @@ def build_ipa(profiles, build_number, mode)
   )
 
   lane_context[SharedValues::IPA_OUTPUT_PATH]
+end
+
+def verify_ipa_build_number(ipa_path, build_number)
+  UI.user_error!("Missing IPA at #{ipa_path}") if ipa_path.to_s.empty? || !File.exist?(ipa_path)
+
+  Dir.mktmpdir("learnchinese-ipa") do |dir|
+    unless system("unzip", "-q", ipa_path, "-d", dir)
+      UI.user_error!("Could not unzip #{ipa_path} to verify CFBundleVersion")
+    end
+
+    app_plist = Dir[File.join(dir, "Payload", "*.app", "Info.plist")].first
+    extension_plist = Dir[File.join(dir, "Payload", "*.app", "PlugIns", "*.appex", "Info.plist")].first
+    UI.user_error!("IPA is missing the app Info.plist") if app_plist.nil?
+    UI.user_error!("IPA is missing the Device Activity Monitor extension Info.plist") if extension_plist.nil?
+
+    app_version = plist_value(app_plist, "CFBundleVersion")
+    extension_version = plist_value(extension_plist, "CFBundleVersion")
+    expected = build_number.to_s
+
+    UI.message("App CFBundleVersion=#{app_version}; extension CFBundleVersion=#{extension_version}")
+    unless app_version == expected && extension_version == expected
+      UI.user_error!(
+        "CFBundleVersion mismatch: expected #{expected} for the app and extension, " \
+        "got app=#{app_version.inspect} extension=#{extension_version.inspect}"
+      )
+    end
+  end
+end
+
+def plist_value(path, key)
+  value = `/usr/libexec/PlistBuddy -c #{("Print :" + key).shellescape} #{path.shellescape}`.to_s.strip
+  UI.user_error!("Could not read #{key} from #{path}") unless $?.success?
+  value
 end
 
 def distribute_firebase(ipa_path, build_number)

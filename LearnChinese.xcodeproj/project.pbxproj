@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		D10B0000000000000000CB0B /* DeviceActivityMonitorExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D1020000000000000000CB02 /* DeviceActivityMonitorExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D1110000000000000000CB11 /* ShieldMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1100000000000000000CB10 /* ShieldMonitor.swift */; };
+		F1B00000000000000000FB04 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = F1B00000000000000000FB02 /* FirebaseCore */; };
+		F1B00000000000000000FB05 /* FirebaseAppDistribution-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = F1B00000000000000000FB03 /* FirebaseAppDistribution-Beta */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -82,6 +84,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F1B00000000000000000FB04 /* FirebaseCore in Frameworks */,
+				F1B00000000000000000FB05 /* FirebaseAppDistribution-Beta in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -163,6 +167,8 @@
 			);
 			name = LearnChinese;
 			packageProductDependencies = (
+				F1B00000000000000000FB02 /* FirebaseCore */,
+				F1B00000000000000000FB03 /* FirebaseAppDistribution-Beta */,
 			);
 			productName = LearnChinese;
 			productReference = C8D6C4342FE8642F000CB534 /* LearnChinese.app */;
@@ -268,6 +274,9 @@
 			);
 			mainGroup = C8D6C42B2FE8642E000CB534;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F1B00000000000000000FB01 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C8D6C4352FE8642F000CB534 /* Products */;
 			projectDirPath = "";
@@ -743,6 +752,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F1B00000000000000000FB01 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F1B00000000000000000FB02 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B00000000000000000FB01 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		F1B00000000000000000FB03 /* FirebaseAppDistribution-Beta */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1B00000000000000000FB01 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = "FirebaseAppDistribution-Beta";
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = C8D6C42C2FE8642E000CB534 /* Project object */;
 }
