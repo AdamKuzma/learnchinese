@@ -3,7 +3,6 @@ import SwiftUI
 
 struct WordMapPromptView: View {
     @Query(sort: \Flashcard.createdAt, order: .reverse) private var cards: [Flashcard]
-    @AppStorage("wordMap.useAI") private var useAI = true
     @FocusState private var focused: Bool
     @State private var prompt = ""
     @State private var request: String?
@@ -73,24 +72,6 @@ struct WordMapPromptView: View {
                 .padding(.leading, 14)
                 .mapSurface(RoundedRectangle(cornerRadius: 29))
                 .layoutPriority(1)
-
-                Menu {
-                    Section("OpenAI receives your prompt and saved Chinese words. Journal text stays on your device.") {
-                        Picker("Map generation", selection: $useAI) {
-                            Text("OpenAI").tag(true)
-                            Text("On device").tag(false)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(useAI ? "OpenAI" : "On device")
-                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .frame(height: 48)
-                }
-                .tint(MapInk.secondary)
-                .accessibilityHint(useAI ? "Sends the prompt and saved Chinese words to OpenAI" : "Uses local words only")
             }
         }
         .padding(.horizontal, 22)
@@ -119,7 +100,7 @@ struct WordMapPromptView: View {
             guard let request else { return }
             defer { if !Task.isCancelled { self.request = nil } }
             do {
-                let result = try await WordMapBuilder.generate(prompt: request, cards: cards, useAI: useAI)
+                let result = try await WordMapBuilder.generate(prompt: request, cards: cards, useAI: true)
                 try Task.checkCancellation()
                 map = result
                 showingMap = true
@@ -130,7 +111,7 @@ struct WordMapPromptView: View {
             } catch WordMapBuilder.Failure.noMatches {
                 message = "No matching words. Try another scene."
             } catch {
-                message = "OpenAI couldn’t build this map. Try again or choose On device."
+                message = "OpenAI couldn’t build this map. Try again."
             }
         }
     }
