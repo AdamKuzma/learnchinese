@@ -1,4 +1,8 @@
-# Ad-hoc OTA builds for the Chinese iOS app.
+# OTA iPhone builds for the Chinese app.
+#
+# Default signing is development, because Family Controls (Development) is
+# available without Apple's distribution approval. Set the repository variable
+# OTA_SIGNING_MODE=adhoc after Family Controls (Distribution) is granted.
 #
 # Triggers:
 #   - workflow_dispatch: start a build from the GitHub iOS/Android app or the website
@@ -7,7 +11,7 @@
 # To stop automatic builds, comment out the `push:` block below and keep
 # workflow_dispatch. See docs/OTA_BUILDS.md for secrets and iPhone setup.
 
-name: OTA ad-hoc build
+name: OTA iPhone build
 
 on:
   workflow_dispatch:
@@ -16,6 +20,14 @@ on:
         description: Optional notes shown to testers in Firebase App Distribution
         required: false
         default: ""
+      signing_mode:
+        description: development (default) or adhoc
+        required: false
+        default: development
+        type: choice
+        options:
+          - development
+          - adhoc
   push:
     branches:
       - main
@@ -26,7 +38,7 @@ concurrency:
 
 jobs:
   ota:
-    name: Build and distribute ad-hoc IPA
+    name: Build and distribute device IPA
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
@@ -35,9 +47,12 @@ jobs:
     steps:
       - name: Check required secrets
         env:
+          OTA_SIGNING_MODE: ${{ github.event.inputs.signing_mode || vars.OTA_SIGNING_MODE || 'development' }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          DEV_CERTIFICATE_BASE64: ${{ secrets.DEV_CERTIFICATE_BASE64 }}
+          DEV_P12_PASSWORD: ${{ secrets.DEV_P12_PASSWORD }}
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
@@ -50,8 +65,6 @@ jobs:
             APP_STORE_CONNECT_API_KEY_ID \
             APP_STORE_CONNECT_ISSUER_ID \
             APP_STORE_CONNECT_API_KEY_BASE64 \
-            BUILD_CERTIFICATE_BASE64 \
-            P12_PASSWORD \
             FIREBASE_APP_ID \
             FIREBASE_SERVICE_ACCOUNT_JSON
           do
@@ -60,6 +73,21 @@ jobs:
               missing=1
             fi
           done
+          if [ "$OTA_SIGNING_MODE" = "adhoc" ]; then
+            for name in BUILD_CERTIFICATE_BASE64 P12_PASSWORD; do
+              if [ -z "${!name}" ]; then
+                echo "::error::Ad-hoc mode needs GitHub secret ${name}. See docs/OTA_BUILDS.md"
+                missing=1
+              fi
+            done
+          else
+            for name in DEV_CERTIFICATE_BASE64 DEV_P12_PASSWORD; do
+              if [ -z "${!name}" ]; then
+                echo "::error::Development mode needs GitHub secret ${name} (Apple Development .p12). See docs/OTA_BUILDS.md"
+                missing=1
+              fi
+            done
+          fi
           if [ -z "$FIREBASE_TESTERS" ] && [ -z "$FIREBASE_GROUPS" ]; then
             echo "::error::Set FIREBASE_TESTERS and/or FIREBASE_GROUPS. See docs/OTA_BUILDS.md"
             missing=1
@@ -95,9 +123,12 @@ jobs:
         env:
           FASTLANE_HIDE_CHANGELOG: "1"
           FASTLANE_SKIP_UPDATE_CHECK: "1"
+          OTA_SIGNING_MODE: ${{ github.event.inputs.signing_mode || vars.OTA_SIGNING_MODE || 'development' }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          DEV_CERTIFICATE_BASE64: ${{ secrets.DEV_CERTIFICATE_BASE64 }}
+          DEV_P12_PASSWORD: ${{ secrets.DEV_P12_PASSWORD }}
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -113,7 +144,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: LearnChinese-adhoc-${{ github.run_number }}
+          name: LearnChinese-ota-${{ github.run_number }}
           path: build/LearnChinese.ipa
           if-no-files-found: ignore
           retention-days: 14
