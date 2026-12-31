@@ -102,7 +102,7 @@ Add these in **GitHub → AdamKuzma/learnchinese → Settings → Secrets and va
 | `FIREBASE_GROUPS` | Secret | Comma-separated Firebase tester group aliases. Use this instead of, or in addition to, `FIREBASE_TESTERS`. At least one of the two must be set. |
 | `APPLE_TEAM_ID` | Secret | Only if the team is not `LK8M3QQF58`. |
 | `OPENAI_API_KEY` | Secret | Lets Daily Voice / flashcard details keep working in the CI-installed app. CI writes `LearnChinese/Secrets.plist` for that build only. The file stays gitignored. |
-| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | Secret | Base64 of the Firebase `GoogleService-Info.plist` for `adamkuzma.LearnChinese`. Needed for in-app new-build alerts. If this secret is missing, CI still builds and uploads the IPA; the app simply skips Firebase and does not show update alerts. |
+| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | Secret | Optional override. Base64 of the Firebase `GoogleService-Info.plist` for `adamkuzma.LearnChinese`. If this secret is missing, CI fetches the plist with `FIREBASE_SERVICE_ACCOUNT_JSON` through the Firebase Management API. If that fetch fails, the IPA still builds and in-app update alerts are skipped. |
 | `OTA_SIGNING_MODE` | **Variable**, not a secret | `development` (default) or `adhoc`. |
 
 `KEYCHAIN_PASSWORD` is **not** required. Fastlane `setup_ci` creates a temporary keychain on the runner.
@@ -175,24 +175,17 @@ Each CI run calls `sigh` with `force: true`, which rebuilds the profiles and att
 
 ### 5. Firebase project, app ID, and service account
 
-App Distribution uploads only need the iOS app registered. In-app new-build alerts also need `GoogleService-Info.plist` in the OTA build.
+App Distribution uploads only need the iOS app registered. In-app new-build alerts also need `GoogleService-Info.plist` in the OTA build. CI writes that file automatically.
 
 1. Open the [Firebase console](https://console.firebase.google.com/) and create a project (or reuse one). The current project is `learnchinese-6734f`.
 2. Add an **iOS** app with bundle ID `adamkuzma.LearnChinese`.
 3. Open **Project settings → General** and copy **App ID** → `FIREBASE_APP_ID`.
-4. Download **GoogleService-Info.plist** for that iOS app. Base64-encode it:
-
-```bash
-base64 -i GoogleService-Info.plist | tr -d '\n'
-```
-
-Paste the single-line output into GitHub secret `GOOGLE_SERVICE_INFO_PLIST_BASE64`. Do not commit the plist; CI writes it into the app target for that build only.
-5. Open **App Distribution** and click **Get started**.
-6. Add yourself under **Testers & Groups**. Put the same email in `FIREBASE_TESTERS`.
-7. In [Google Cloud IAM](https://console.cloud.google.com/iam-admin/serviceaccounts), create a service account.
-8. Grant **Firebase App Distribution Admin**.
-9. Create a JSON key and paste the **entire JSON file** into `FIREBASE_SERVICE_ACCOUNT_JSON`.
-10. Enable the **Firebase App Distribution Tester API** (Google Cloud also lists it as **Firebase App Testers API**) for project `learnchinese-6734f`: [firebaseapptesters.googleapis.com](https://console.cloud.google.com/apis/library/firebaseapptesters.googleapis.com?project=learnchinese-6734f). In-app `checkForUpdate` calls fail until this API is on. If the API key used by the iOS app has API restrictions, allow this API there too.
+4. Open **App Distribution** and click **Get started**.
+5. Add yourself under **Testers & Groups**. Put the same email in `FIREBASE_TESTERS`.
+6. In [Google Cloud IAM](https://console.cloud.google.com/iam-admin/serviceaccounts), create a service account.
+7. Grant **Firebase App Distribution Admin**.
+8. Create a JSON key and paste the **entire JSON file** into `FIREBASE_SERVICE_ACCOUNT_JSON`.
+9. CI uses that service account to download `GoogleService-Info.plist` from the Firebase Management API and to enable the **Firebase App Testers API** (`firebaseapptesters.googleapis.com`). Those steps never fail the OTA build. If the service account cannot read the iOS config or enable APIs, the workflow logs a warning. You can then grant **Firebase Viewer** (or another role with `firebase.clients.get`) and **Service Usage Admin**, or add optional secret `GOOGLE_SERVICE_INFO_PLIST_BASE64`.
 
 OTA builds set the `OTA_BUILD` Swift compilation flag. Local Xcode builds and a future App Store build do not set that flag, so they never show the tester sign-in prompt. Local builds also work without `GoogleService-Info.plist`.
 
@@ -213,9 +206,9 @@ Do these on the iPhone that should receive builds:
 5. If Firebase emails a new UDID, add that UDID in the Apple Developer devices list, then re-run the workflow so `sigh` can put the device on the development profiles.
 6. When a build is ready, open the notification or the App Distribution web clip and tap **Download**.
 7. If iOS asks you to trust the developer: Settings → General → VPN & Device Management.
-8. After `GOOGLE_SERVICE_INFO_PLIST_BASE64` is set and the Tester API is enabled, open **Chinese**. The first OTA launch asks you to turn on new-build alerts and sign in to Firebase App Distribution once. Later launches show **New version available** with **Update** and **Later**.
+8. Open **Chinese**. The first OTA launch asks you to turn on new-build alerts and sign in to Firebase App Distribution once. Later launches show **New version available** with **Update** and **Later**.
 
-Until those two setup steps are done, keep installing from the Firebase notification or web clip. You do not need TestFlight.
+If CI could not write the plist or enable the Testers API, keep installing from the Firebase notification or web clip until those warnings are resolved. You do not need TestFlight.
 
 ## Start a build from your phone
 
@@ -250,9 +243,7 @@ These cannot be completed from CI, because they need your Apple, Firebase, and G
 2. Confirm the iPhone UDID is registered on team `LK8M3QQF58`.
 3. Confirm both App IDs have Family Controls (Development) and App Group `group.adamkuzma.LearnChinese`. CI will try to enable the capabilities; if the App Group is not assigned, assign it in the portal.
 4. Enable Developer Mode on the iPhone, accept the Firebase invite if needed, and register the device.
-5. Download `GoogleService-Info.plist` from Firebase project `learnchinese-6734f` and add GitHub secret `GOOGLE_SERVICE_INFO_PLIST_BASE64`.
-6. Enable the **Firebase App Distribution Tester API** for that Google Cloud project.
-7. Run **OTA iPhone build**, install the build, and accept the one-time in-app tester sign-in.
+5. Run **OTA iPhone build**, install the build, and accept the one-time in-app tester sign-in. CI fetches `GoogleService-Info.plist` and tries to enable the Firebase App Testers API. If the workflow warns that either step failed, grant the CI service account the missing Google Cloud permission or add optional secret `GOOGLE_SERVICE_INFO_PLIST_BASE64`.
 
 Family Controls (Distribution) is **not** required for the current development-signing path.
 

@@ -1,9 +1,14 @@
 # frozen_string_literal: true
 
 require "base64"
+require "cgi"
 require "fileutils"
+require "json"
+require "net/http"
+require "openssl"
 require "shellwords"
 require "tmpdir"
+require "uri"
 
 opt_out_usage
 default_platform(:ios)
@@ -32,6 +37,7 @@ platform :ios do
     apply_manual_signing(profiles, mode)
     write_openai_secret_if_present
     write_google_service_info_if_present
+    ensure_firebase_app_testers_api
 
     build_number = next_build_number
     UI.message("Using build number #{build_number}")
@@ -289,32 +295,285 @@ def write_openai_secret_if_present
 end
 
 def write_google_service_info_if_present
-  dest = File.expand_path("../LearnChinese/GoogleService-Info.plist", __dir__)
+  dest = google_service_info_path
   if File.exist?(dest)
-    UI.message("Using existing LearnChinese/GoogleService-Info.plist")
+    UI.message("GoogleService-Info.plist already present; leaving it in place")
     return
   end
 
   raw = ENV["GOOGLE_SERVICE_INFO_PLIST_BASE64"].to_s.strip
-  if raw.empty?
-    UI.important(
-      "GOOGLE_SERVICE_INFO_PLIST_BASE64 is not set and LearnChinese/GoogleService-Info.plist is missing. " \
-      "The IPA will still build; in-app update alerts will be skipped."
+  unless raw.empty?
+    decoded = Base64.decode64(raw)
+    if google_service_info_plist?(decoded)
+      File.binwrite(dest, decoded)
+      UI.success("Wrote LearnChinese/GoogleService-Info.plist from GOOGLE_SERVICE_INFO_PLIST_BASE64")
+      return
+    end
+    ota_warning(
+      "GOOGLE_SERVICE_INFO_PLIST_BASE64 did not decode to a GoogleService-Info.plist. " \
+      "Trying the Firebase Management API next."
+    )
+  end
+
+  fetch_google_service_info_from_firebase(dest)
+end
+
+def fetch_google_service_info_from_firebase(dest)
+  app_id = ENV["FIREBASE_APP_ID"].to_s.strip
+  if app_id.empty?
+    ota_warning(
+      "Could not fetch GoogleService-Info.plist: FIREBASE_APP_ID is missing. " \
+      "Download the plist from Firebase project learnchinese-6734f and add GitHub secret " \
+      "GOOGLE_SERVICE_INFO_PLIST_BASE64, or set FIREBASE_APP_ID. In-app update alerts will be skipped."
     )
     return
   end
 
-  decoded = Base64.decode64(raw)
-  unless decoded.include?("GOOGLE_APP_ID") || decoded.start_with?("bplist") || decoded.include?("<plist")
-    UI.important(
-      "GOOGLE_SERVICE_INFO_PLIST_BASE64 did not decode to a GoogleService-Info.plist. " \
-      "Skipping Firebase config; in-app update alerts will be skipped."
+  token = google_cloud_access_token
+  if token.to_s.empty?
+    ota_warning(
+      "Could not fetch GoogleService-Info.plist: failed to get a Google OAuth token from " \
+      "FIREBASE_SERVICE_ACCOUNT_JSON. Grant the service account permission to read the iOS app config, " \
+      "or add GitHub secret GOOGLE_SERVICE_INFO_PLIST_BASE64. In-app update alerts will be skipped."
+    )
+    return
+  end
+
+  encoded_app_id = CGI.escape(app_id).gsub("+", "%20")
+  url = "https://firebase.googleapis.com/v1beta1/projects/-/iosApps/#{encoded_app_id}/config"
+  response = google_api_request(:get, url, token)
+  unless response.is_a?(Net::HTTPSuccess)
+    ota_warning(
+      "Could not fetch GoogleService-Info.plist from the Firebase Management API " \
+      "(#{google_api_error_summary(response)}). Enable the Firebase Management API and grant the " \
+      "CI service account permission to read the iOS app config, or add GitHub secret " \
+      "GOOGLE_SERVICE_INFO_PLIST_BASE64. In-app update alerts will be skipped."
+    )
+    return
+  end
+
+  payload = JSON.parse(response.body)
+  contents = payload["configFileContents"].to_s
+  decoded = Base64.decode64(contents)
+  unless google_service_info_plist?(decoded)
+    ota_warning(
+      "Firebase Management API returned a config that is not a GoogleService-Info.plist. " \
+      "Add GitHub secret GOOGLE_SERVICE_INFO_PLIST_BASE64. In-app update alerts will be skipped."
     )
     return
   end
 
   File.binwrite(dest, decoded)
-  UI.message("Wrote LearnChinese/GoogleService-Info.plist from GOOGLE_SERVICE_INFO_PLIST_BASE64 for this CI build")
+  UI.success("Wrote LearnChinese/GoogleService-Info.plist from the Firebase Management API")
+rescue StandardError => e
+  ota_warning(
+    "Could not fetch GoogleService-Info.plist (#{e.class}: #{e.message}). " \
+    "Add GitHub secret GOOGLE_SERVICE_INFO_PLIST_BASE64 or fix Firebase Management API access. " \
+    "The IPA will still build; in-app update alerts will be skipped."
+  )
+end
+
+def ensure_firebase_app_testers_api
+  token = google_cloud_access_token
+  if token.to_s.empty?
+    ota_warning(
+      "Could not check the Firebase App Testers API: failed to get a Google OAuth token from " \
+      "FIREBASE_SERVICE_ACCOUNT_JSON. Enable firebaseapptesters.googleapis.com for project " \
+      "learnchinese-6734f in Google Cloud, and grant the service account Service Usage Viewer/Admin."
+    )
+    return
+  end
+
+  project = firebase_gcp_project_id
+  service = "firebaseapptesters.googleapis.com"
+  get_url = "https://serviceusage.googleapis.com/v1/projects/#{project}/services/#{service}"
+  get_response = google_api_request(:get, get_url, token)
+
+  if get_response.is_a?(Net::HTTPSuccess)
+    state = JSON.parse(get_response.body)["state"].to_s
+    if state == "ENABLED"
+      UI.success("Firebase App Testers API is already enabled for project #{project}")
+      return
+    end
+    UI.message("Firebase App Testers API state for project #{project}: #{state.empty? ? 'unknown' : state}")
+  else
+    UI.important(
+      "Could not read Firebase App Testers API state (#{google_api_error_summary(get_response)}). " \
+      "Trying to enable it anyway."
+    )
+  end
+
+  enable_url = "https://serviceusage.googleapis.com/v1/projects/#{project}/services/#{service}:enable"
+  enable_response = google_api_request(:post, enable_url, token, body: "{}")
+  unless enable_response.is_a?(Net::HTTPSuccess)
+    ota_warning(
+      "Could not enable the Firebase App Testers API (#{google_api_error_summary(enable_response)}). " \
+      "Enable https://console.cloud.google.com/apis/library/firebaseapptesters.googleapis.com?project=learnchinese-6734f " \
+      "and grant the CI service account permission to enable services (Service Usage Admin). " \
+      "In-app update checks may fail until that API is on."
+    )
+    return
+  end
+
+  operation = JSON.parse(enable_response.body) rescue {}
+  if operation["done"] == true && operation["error"]
+    ota_warning(
+      "Firebase App Testers API enable operation failed (#{operation['error']['message'] || operation['error']}). " \
+      "Enable firebaseapptesters.googleapis.com for project learnchinese-6734f manually."
+    )
+    return
+  end
+
+  enabled = wait_for_firebase_testers_api(token, project, service, operation)
+  if enabled
+    UI.success("Firebase App Testers API is enabled for project #{project}")
+  else
+    ota_warning(
+      "Requested enabling the Firebase App Testers API, but it is not confirmed enabled yet. " \
+      "If in-app alerts fail, enable firebaseapptesters.googleapis.com for project learnchinese-6734f."
+    )
+  end
+rescue StandardError => e
+  ota_warning(
+    "Could not enable the Firebase App Testers API (#{e.class}: #{e.message}). " \
+    "Enable firebaseapptesters.googleapis.com for project learnchinese-6734f manually. " \
+    "The IPA will still build."
+  )
+end
+
+def wait_for_firebase_testers_api(token, project, service, operation)
+  8.times do
+    get_url = "https://serviceusage.googleapis.com/v1/projects/#{project}/services/#{service}"
+    get_response = google_api_request(:get, get_url, token)
+    if get_response.is_a?(Net::HTTPSuccess)
+      state = JSON.parse(get_response.body)["state"].to_s
+      return true if state == "ENABLED"
+    end
+
+    name = operation["name"].to_s
+    unless name.empty?
+      op_response = google_api_request(:get, "https://serviceusage.googleapis.com/v1/#{name}", token)
+      if op_response.is_a?(Net::HTTPSuccess)
+        op = JSON.parse(op_response.body)
+        return false if op["done"] == true && op["error"]
+      end
+    end
+    sleep 2
+  end
+  false
+end
+
+def google_service_info_path
+  File.expand_path("../LearnChinese/GoogleService-Info.plist", __dir__)
+end
+
+def google_service_info_plist?(contents)
+  text = contents.to_s
+  text.start_with?("bplist") || text.include?("GOOGLE_APP_ID") || text.include?("<plist")
+end
+
+def firebase_gcp_project_id
+  creds = firebase_service_account_hash
+  project = creds["project_id"].to_s.strip
+  project.empty? ? "learnchinese-6734f" : project
+rescue StandardError
+  "learnchinese-6734f"
+end
+
+def firebase_service_account_hash
+  JSON.parse(File.read(firebase_credentials_path))
+end
+
+GOOGLE_CLOUD_TOKEN_CACHE = { token: nil }
+
+def google_cloud_access_token
+  return GOOGLE_CLOUD_TOKEN_CACHE[:token] unless GOOGLE_CLOUD_TOKEN_CACHE[:token].to_s.empty?
+
+  creds = firebase_service_account_hash
+  email = creds["client_email"].to_s
+  private_key = creds["private_key"].to_s
+  if email.empty? || private_key.empty?
+    UI.important("FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key")
+    return nil
+  end
+
+  now = Time.now.to_i
+  header = Base64.urlsafe_encode64({ alg: "RS256", typ: "JWT" }.to_json, padding: false)
+  claim = Base64.urlsafe_encode64(
+    {
+      iss: email,
+      scope: "https://www.googleapis.com/auth/cloud-platform",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now,
+      exp: now + 3600
+    }.to_json,
+    padding: false
+  )
+  unsigned = "#{header}.#{claim}"
+  key = OpenSSL::PKey.read(private_key)
+  signature = Base64.urlsafe_encode64(key.sign(OpenSSL::Digest::SHA256.new, unsigned), padding: false)
+  assertion = "#{unsigned}.#{signature}"
+
+  uri = URI("https://oauth2.googleapis.com/token")
+  response = Net::HTTP.post_form(
+    uri,
+    "grant_type" => "urn:ietf:params:oauth:grant-type:jwt-bearer",
+    "assertion" => assertion
+  )
+  unless response.is_a?(Net::HTTPSuccess)
+    UI.important("Google OAuth token request failed (#{google_api_error_summary(response)})")
+    return nil
+  end
+
+  token = JSON.parse(response.body)["access_token"].to_s
+  if token.empty?
+    UI.important("Google OAuth token response did not include an access token")
+    return nil
+  end
+
+  GOOGLE_CLOUD_TOKEN_CACHE[:token] = token
+  UI.message("Obtained a Google OAuth token for Firebase Management and Service Usage APIs")
+  token
+rescue StandardError => e
+  UI.important("Google OAuth token request failed (#{e.class}: #{e.message})")
+  nil
+end
+
+def google_api_request(method, url, token, body: nil)
+  uri = URI(url)
+  http = Net::HTTP.new(uri.host, uri.port)
+  http.use_ssl = true
+  request = method == :post ? Net::HTTP::Post.new(uri) : Net::HTTP::Get.new(uri)
+  request["Authorization"] = "Bearer #{token}"
+  request["Accept"] = "application/json"
+  if body
+    request["Content-Type"] = "application/json"
+    request.body = body
+  end
+  http.request(request)
+end
+
+def google_api_error_summary(response)
+  status = response.respond_to?(:code) ? response.code : "unknown"
+  message = nil
+  begin
+    parsed = JSON.parse(response.body.to_s)
+    err = parsed["error"]
+    if err.is_a?(Hash)
+      message = [err["status"], err["message"]].compact.join(": ")
+    elsif err
+      message = err.to_s
+    end
+  rescue StandardError
+    message = nil
+  end
+  message = "HTTP #{status}" if message.to_s.strip.empty?
+  "HTTP #{status}: #{message}"
+end
+
+def ota_warning(message)
+  UI.important(message)
+  puts "::warning::#{message}" if ENV["GITHUB_ACTIONS"] || ENV["CI"]
 end
 
 def firebase_credentials_path
